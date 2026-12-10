@@ -1,0 +1,17 @@
+import '../node_modules/uikit-lit/dist/foundation/system-fonts.js';
+import '../node_modules/uikit-lit/dist/components/templates/window.js';
+import '../node_modules/uikit-lit/dist/components/atoms/button.js';
+import '../node_modules/uikit-lit/dist/components/atoms/switch.js';
+import '../node_modules/uikit-lit/dist/components/atoms/text-field.js';
+import '../node_modules/uikit-lit/dist/components/atoms/search-text-field.js';
+import { UIImage } from '../node_modules/uikit-lit/dist/foundation/image.js';
+
+const files = import.meta.glob('../node_modules/@phosphor-icons/core/assets/regular/{arrow-clockwise,arrow-up-right,caret-left,check-circle,dots-three-circle,file-text,folder,gear-six,globe,magnifying-glass,pencil-simple,plus,sidebar,warning-circle}.svg', {
+  eager: true, query: '?raw', import: 'default',
+});
+const symbols = Object.entries(files).map(([file, source]) => {
+  const name = file.split('/').at(-1).replace('.svg', '');
+  const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+  return [name, { viewBox: svg.getAttribute('viewBox'), svg: '<g fill="currentColor">' + svg.innerHTML + '</g>' }];
+});
+UIImage.registerSymbols(Object.fromEntries(symbols));

@@ -37,6 +37,7 @@ Grounded in a research pass over the current app, supplied as a brief (it descri
 - [List sites as an agent](stories/016-list-sites-as-an-agent.md)
 - [Add a site as an agent](stories/017-add-a-site-as-an-agent.md)
 - [Remove a site as an agent](stories/018-remove-a-site-as-an-agent.md)
+- [Open the Pages workspace on NeoCloud](stories/019-open-the-pages-workspace-on-neocloud.md)
 
 ## Designs
 
@@ -57,6 +58,7 @@ Grounded in a research pass over the current app, supplied as a brief (it descri
 - [Settings change only when saved](decisions/010-settings-change-only-when-saved.md)
 - [Field errors sit under the form, with the field marked](decisions/011-field-errors-sit-under-the-form.md)
 - [Docker being unreachable never hides a person's sites](decisions/012-docker-unreachable-never-hides-sites.md)
+- [NeoCloud hosting availability](decisions/013-neocloud-hosting-availability.md)
 
 ## Non-functional requirements
 
