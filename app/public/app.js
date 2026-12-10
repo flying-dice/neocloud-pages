@@ -56,7 +56,7 @@ function showRows() {
   byId('site-count').textContent = `${sites.length} ${sites.length === 1 ? 'site' : 'sites'}`;
   byId('site-list').innerHTML = sites.map(site => `
     <li class="site-row ${site.id === state.selected ? 'selected' : ''}" data-testid="site-row">
-      <button type="button" class="site-link" data-action="select" data-id="${escapeHTML(site.id)}"
+      <button type="button" tabindex="0" class="site-link" data-action="select" data-id="${escapeHTML(site.id)}"
         ${site.id === state.selected ? 'aria-current="true"' : ''} data-testid="open-site">
         <span class="site-glyph ${site.enabled === false ? 'off' : ''}">${glyph('globe')}</span>
         <span class="site-copy"><strong>${escapeHTML(site.name)}</strong><code>${escapeHTML(site.folder)}</code>
