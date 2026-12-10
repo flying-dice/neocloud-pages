@@ -38,9 +38,10 @@ ui-switch {
   display: grid;
   min-block-size: 44px;
 }
-ui-switch::part(track), ui-switch::part(clip) { border-radius: 999px; inset-block: 8px; }
+ui-switch::part(track) { border-radius: 999px; inset-block: 8px; }
 ui-switch::part(thumb) {
   border-radius: 999px;
+  inset-block: 10px;
   width: 35px !important;
   inset-inline-start: 2px !important;
 }

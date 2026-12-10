@@ -406,7 +406,7 @@ function action(event) {
     case 'search':
       search.hidden = !search.hidden;
       control.setAttribute('aria-expanded', String(!search.hidden));
-      if (!search.hidden) inputOf(search).focus();
+      if (!search.hidden) requestAnimationFrame(() => inputOf(search).focus());
       else if (state.query) {
         state.query = search.text = '';
         showRows();
