@@ -1,0 +1,358 @@
+"""Exercise packaged Pages assets in a touch-enabled Chromium or WebKit context."""
+
+import argparse
+from pathlib import Path
+import re
+import unittest
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+from fixture import ACCESS_CODE, Pages, serve
+
+
+class PagesBrowser(unittest.TestCase):
+    def setUp(self):
+        self.fixture = Pages()
+        self.url = self.enterContext(serve(options.public_dir, self.fixture))
+        self.context = browser.new_context(has_touch=True, reduced_motion="reduce", locale="en-US")
+        self.addCleanup(self.context.close)
+        self.page = self.context.new_page()
+        self.page.set_default_timeout(5000)
+        self.errors = []
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.on("response", self.check_asset)
+        origin = re.escape(f"http://{urlsplit(self.url).netloc}/")
+        self.context.route(re.compile(rf"^(?!{origin})https?://"), self.reject_external)
+
+    def tearDown(self):
+        self.assertEqual([], self.errors)
+        self.assertEqual([], self.fixture.unexpected)
+
+    def check_asset(self, response):
+        if response.status >= 400 and "/api/" not in response.url:
+            self.errors.append(f"{response.status} {response.url}")
+
+    def reject_external(self, route):
+        self.errors.append(f"External request: {route.request.url}")
+        route.abort()
+
+    def open(self, width=1032, height=1376, theme="light", slashless=False, unlock=True):
+        self.page.set_viewport_size(dict(width=width, height=height))
+        self.page.emulate_media(color_scheme=theme)
+        destination = self.url if slashless else self.url + "/"
+        self.page.goto(destination)
+        expect(self.page).to_have_url(re.compile(rf"^{re.escape(self.url)}/?$"))
+        if unlock and self.fixture.provider == "reachable":
+            self.unlock()
+
+    def unlock(self, code=ACCESS_CODE):
+        self.input("access-code").fill(code)
+        self.target("unlock-pages").tap()
+
+    def input(self, test_id, scope=None):
+        host = self.target(test_id, scope)
+        expect(host).to_be_visible()
+        if host.evaluate("element => element.matches('input, textarea')"):
+            return host
+        return host.locator("input, textarea")
+
+    def target(self, test_id, scope=None):
+        return (self.page if scope is None else scope).get_by_test_id(test_id).filter(visible=True)
+
+    def row(self, name):
+        return self.target("site-row").filter(has_text=name)
+
+    def open_site(self, name):
+        self.target("open-site", self.row(name)).tap()
+        expect(self.target("site-detail")).to_contain_text(name)
+
+    def no_overflow(self):
+        self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"),
+                             self.page.viewport_size["width"])
+        viewport = self.page.locator('meta[name="viewport"]').get_attribute("content") or ""
+        self.assertNotRegex(viewport, r"user-scalable\s*=\s*no|maximum-scale\s*=\s*1\b")
+
+    def assert_target_size(self, control):
+        box = control.bounding_box()
+        self.assertIsNotNone(box)
+        self.assertGreaterEqual(box["width"], 44)
+        self.assertGreaterEqual(box["height"], 44)
+
+    def test_approved_layouts_in_both_appearances(self):
+        for width, height in ((1032, 1376), (834, 1210), (402, 874), (360, 420)):
+            backgrounds = {}
+            for theme in ("light", "dark"):
+                with self.subTest(width=width, theme=theme):
+                    self.open(width, height, theme, slashless=theme == "dark")
+                    site_list = self.target("site-list")
+                    expect(site_list).to_be_visible()
+                    expect(self.row("Design System")).to_be_visible()
+                    expect(self.row("Handbook")).to_be_visible()
+                    if width < 900:
+                        self.assert_target_size(self.target("sidebar-toggle"))
+                    else:
+                        sidebar = self.target("pages-sidebar")
+                        expect(sidebar).to_be_visible()
+                        self.assertLess(sidebar.bounding_box()["x"], site_list.bounding_box()["x"])
+                    self.open_site("Handbook")
+                    detail = self.target("site-detail")
+                    expect(detail).to_contain_text("/Sites/handbook")
+                    if width >= 700:
+                        expect(site_list).to_be_visible()
+                        self.assertLess(site_list.bounding_box()["x"], detail.bounding_box()["x"])
+                    else:
+                        expect(site_list).to_have_count(0)
+                        self.target("back-to-sites").tap()
+                        expect(self.row("Handbook")).to_be_visible()
+                    self.no_overflow()
+                    backgrounds[theme] = site_list.evaluate(
+                        """element => {
+                            for (; element; element = element.parentElement) {
+                                const color = getComputedStyle(element).backgroundColor;
+                                if (color !== "rgba(0, 0, 0, 0)") return color;
+                            }
+                            return getComputedStyle(document.body).backgroundColor;
+                        }"""
+                    )
+            if len(backgrounds) == 2:
+                self.assertNotEqual(backgrounds["light"], backgrounds["dark"])
+
+    def test_search_by_name_and_folder(self):
+        self.open()
+        search = self.target("site-search")
+        if not search.count():
+            self.target("search-toggle").tap()
+        field = self.input("site-search")
+        for query in ("HANDBOOK", "/Sites/handbook"):
+            with self.subTest(query=query):
+                field.fill(query)
+                expect(self.row("Handbook")).to_be_visible()
+                expect(self.row("Design System")).to_have_count(0)
+        self.open_site("Handbook")
+        field.fill("Design System")
+        expect(self.row("Design System")).to_be_visible()
+        expect(self.target("site-detail").get_by_role("heading", name="Handbook")).to_have_count(0)
+        field.fill("No such site")
+        expect(self.page.get_by_text(re.compile("No site matches", re.I))).to_be_visible()
+        field.clear()
+        expect(self.row("Design System")).to_be_visible()
+
+    def test_keyboard_can_open_site_and_read_its_address(self):
+        self.open()
+        row = self.row("Handbook")
+        control = self.target("open-site", row)
+        self.assert_target_size(control)
+        expect(control).to_have_accessible_name(re.compile("Handbook", re.I))
+        for _ in range(30):
+            self.page.keyboard.press("Tab")
+            if control.evaluate("el => el.matches(':focus-within')"):
+                break
+        expect(control).to_be_visible()
+        self.assertTrue(control.evaluate("el => el.matches(':focus-within')"))
+        self.page.keyboard.press("Enter")
+        detail = self.target("site-detail")
+        expect(detail).to_be_visible()
+        link = detail.get_by_role("link", name=re.compile("8082"))
+        expect(link).to_have_attribute("href", re.compile(r"^http://127\.0\.0\.1:8082/?$"))
+        self.assert_target_size(link)
+        expect(detail.get_by_text("Serving", exact=True)).to_be_visible()
+        expect(self.target("edit-site", detail)).to_be_disabled()
+        expect(self.target("detail-switch", detail)).to_be_disabled()
+        self.context.route("http://127.0.0.1:8082/", lambda route: route.fulfill(
+            status=200, content_type="text/html", body="<h1>Published Handbook</h1>"
+        ))
+        with self.page.expect_popup() as opened:
+            link.tap()
+        expect(opened.value).to_have_url("http://127.0.0.1:8082/")
+        expect(opened.value.get_by_role("heading", name="Published Handbook")).to_be_visible()
+
+    def test_remote_app_origin_does_not_link_to_the_viewers_loopback(self):
+        fixture_origin = f"http://{urlsplit(self.url).netloc}"
+        virtual_origin = "http://pages.example.test"
+
+        def reply(route):
+            path = route.request.url.removeprefix(virtual_origin)
+            route.fulfill(response=route.fetch(url=f"{fixture_origin}{path}"))
+
+        self.context.route(f"{virtual_origin}/**", reply)
+        self.url = self.url.replace(fixture_origin, virtual_origin)
+        self.open()
+        self.open_site("Handbook")
+        address = self.target("site-address", self.target("site-detail"))
+        expect(address).to_have_text("127.0.0.1:8082")
+        expect(address).not_to_have_attribute("href", re.compile("."))
+        expect(self.target("site-detail")).to_contain_text(re.compile("loopback|node", re.I))
+
+    def test_missing_folder_stays_visible_without_counting_as_served(self):
+        self.fixture.sites[2].update(served=False, index_matches=False, problem="The folder is not there.")
+        self.open()
+        expect(self.target("server-status")).to_contain_text("Serving 1 site")
+        expect(self.row("Handbook")).to_contain_text("The folder is not there.")
+        self.open_site("Handbook")
+        expect(self.target("site-detail")).to_contain_text("The folder is not there.")
+
+    def test_refused_access_code_then_unlock(self):
+        self.open(402, 874, slashless=True, unlock=False)
+        expect(self.target("access-code")).to_be_visible()
+        expect(self.row("Handbook")).to_have_count(0)
+        self.unlock("2" * 64)
+        expect(self.target("access-error")).to_contain_text(re.compile("access code", re.I))
+        expect(self.row("Handbook")).to_have_count(0)
+        self.unlock()
+        expect(self.row("Handbook")).to_be_visible()
+
+    def test_provider_unavailable_then_retry(self):
+        self.fixture.provider = "not-configured"
+        self.open()
+        expect(self.target("server-status")).to_contain_text("Hosting unavailable")
+        expect(self.row("Handbook")).to_have_count(0)
+        self.fixture.provider = "reachable"
+        self.target("retry-load").tap()
+        self.unlock()
+        expect(self.row("Handbook")).to_be_visible()
+        expect(self.target("server-status")).to_contain_text("Serving 2 sites")
+
+    def test_stock_log_and_settings_explain_provider_limits(self):
+        self.fixture.provider = "not-configured"
+        self.open(402, 874)
+        expect(self.target("server-status")).to_contain_text("Hosting unavailable")
+        expect(self.target("site-row")).to_have_count(0)
+        for section, description in (
+            ("nav-log", re.compile(r"log.*(unavailable|does not|provider)|no.*log", re.I)),
+            ("nav-settings", re.compile(r"operator|approved", re.I)),
+        ):
+            self.target("sidebar-toggle").tap()
+            self.target(section).tap()
+            expect(self.page.get_by_text(description).filter(visible=True).first).to_be_visible()
+
+    def test_failed_load_recovers_with_one_try_again(self):
+        self.fixture.health_error = "The node did not answer."
+        self.open(402, 874, unlock=False)
+        retry = self.target("retry-load")
+        expect(retry).to_have_count(1)
+        expect(self.page.get_by_text("The node did not answer.")).to_be_visible()
+        expect(self.row("Handbook")).to_have_count(0)
+        self.fixture.health_error = None
+        retry.tap()
+        self.unlock()
+        expect(self.row("Handbook")).to_be_visible()
+        expect(retry).to_have_count(0)
+
+    def test_failed_refresh_keeps_last_known_sites_and_retry_recovers(self):
+        self.open()
+        expect(self.row("Handbook")).to_be_visible()
+        self.fixture.list_error = "The provider stopped answering."
+        self.target("refresh-sites").tap()
+        expect(self.page.get_by_text("The provider stopped answering.")).to_be_visible()
+        expect(self.row("Handbook")).to_be_visible()
+        retry = self.page.get_by_role("button", name="Try Again", exact=True)
+        expect(retry).to_have_count(1)
+        self.fixture.list_error = None
+        self.fixture.sites.pop(2)
+        retry.tap()
+        expect(self.row("Handbook")).to_have_count(0)
+        expect(self.row("Design System")).to_be_visible()
+
+    def test_publish_refusal_keeps_the_draft_then_adds_once(self):
+        self.open(402, 874)
+        add = self.target(re.compile(r"^(compact-)?add-site$"))
+        add.tap()
+        editor = self.target("site-editor")
+        save = self.target("save-site", editor)
+        expect(editor).to_be_visible()
+        expect(save).to_be_disabled()
+        self.input("field-name", editor).fill("Release Notes")
+        self.input("field-folder", editor).fill("/Sites/release-notes")
+        port = self.input("field-port", editor)
+        port.fill("65536")
+        expect(port).to_have_accessible_name("Port")
+        expect(port).to_have_attribute("aria-invalid", "true")
+        expect(port).to_have_accessible_description(re.compile("1 to 65535"))
+        expect(save).to_be_disabled()
+        port.fill("8083")
+        self.fixture.publish_error = "The folder is not there."
+        save.tap()
+        expect(editor.get_by_text("The folder is not there.")).to_be_visible()
+        expect(self.input("field-folder", editor)).to_have_attribute("aria-invalid", "true")
+        expect(self.input("field-folder", editor)).to_have_accessible_description("The folder is not there.")
+        expect(self.input("field-name", editor)).to_have_value("Release Notes")
+        expect(self.input("field-folder", editor)).to_have_value("/Sites/release-notes")
+        expect(port).to_have_value("8083")
+        self.assertEqual([1, 2], list(self.fixture.sites))
+        self.fixture.publish_error = None
+        save.tap()
+        expect(editor).to_have_count(0)
+        expect(self.target("site-detail")).to_contain_text("Release Notes")
+        self.assertEqual(
+            [("POST", "/api/sites", {"name": "Release Notes", "folder": "/Sites/release-notes", "port": 8083})] * 2,
+            [entry for entry in self.fixture.requests if entry[0] == "POST"],
+        )
+        self.assertEqual(3, len(self.fixture.sites))
+
+    def test_cancel_add_requires_confirmation_only_after_typing(self):
+        self.open(360, 420)
+        add = self.target(re.compile(r"^(compact-)?add-site$"))
+        editor = self.target("site-editor")
+        add.tap()
+        self.target("cancel-site", editor).tap()
+        expect(editor).to_have_count(0)
+        expect(self.target("confirmation")).to_have_count(0)
+
+        add.tap()
+        name = self.input("field-name", editor)
+        name.fill("Unpublished draft")
+        self.target("cancel-site", editor).tap()
+        expect(self.target("confirmation")).to_contain_text("unsaved changes")
+        self.target("cancel-confirmation").tap()
+        expect(name).to_have_value("Unpublished draft")
+        self.target("cancel-site", editor).tap()
+        self.target("confirm-action").tap()
+        expect(editor).to_have_count(0)
+        self.assertFalse(any(entry[0] == "POST" for entry in self.fixture.requests))
+
+    def test_remove_confirmation_and_retry_preserve_a_refused_site(self):
+        self.open()
+        self.open_site("Handbook")
+        actions = self.target("site-actions")
+        remove = self.target("remove-site")
+        if not remove.count():
+            actions.tap()
+        remove.tap()
+        self.target("cancel-confirmation").tap()
+        expect(self.row("Handbook")).to_be_visible()
+        self.assertFalse(any(entry[0] == "DELETE" for entry in self.fixture.requests))
+        if not remove.count():
+            actions.tap()
+        remove.tap()
+        self.fixture.remove_error = "The Pages provider is unavailable."
+        self.target("confirm-action").tap()
+        expect(self.page.get_by_text("The Pages provider is unavailable.", exact=True)).to_be_visible()
+        expect(self.row("Handbook")).to_be_visible()
+        self.assertIn(2, self.fixture.sites)
+        self.fixture.remove_error = None
+        self.target("retry-load").tap()
+        confirm = self.target("confirm-action")
+        if not confirm.count():
+            if not remove.count():
+                actions.tap()
+            remove.tap()
+        confirm.tap()
+        expect(self.row("Handbook")).to_have_count(0)
+        self.assertEqual(["/api/sites/2", "/api/sites/2"],
+                         [path for method, path, _ in self.fixture.requests if method == "DELETE"])
+        self.assertIn(1, self.fixture.sites)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser", choices=("chromium", "webkit"), default="chromium")
+    parser.add_argument("--browser-executable", type=Path)
+    parser.add_argument("--public-dir", type=Path, required=True)
+    parser.add_argument("tests", nargs="*", help="Optional unittest test names")
+    options = parser.parse_args()
+    if not (options.public_dir / "index.html").is_file():
+        parser.error("--public-dir must contain the extracted release's index.html")
+    with sync_playwright() as playwright:
+        browser = getattr(playwright, options.browser).launch(executable_path=options.browser_executable)
+        unittest.main(argv=[__file__, "-v", *options.tests])
