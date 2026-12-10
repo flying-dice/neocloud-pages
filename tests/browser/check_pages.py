@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from fixture import ACCESS_CODE, Pages, serve
+from fixture import Pages, serve
 
 
 class PagesBrowser(unittest.TestCase):
@@ -37,18 +37,14 @@ class PagesBrowser(unittest.TestCase):
         self.errors.append(f"External request: {route.request.url}")
         route.abort()
 
-    def open(self, width=1032, height=1376, theme="light", slashless=False, unlock=True):
+    def open(self, width=1032, height=1376, theme="light", slashless=False):
         self.page.set_viewport_size(dict(width=width, height=height))
         self.page.emulate_media(color_scheme=theme)
         destination = self.url if slashless else self.url + "/"
         self.page.goto(destination)
         expect(self.page).to_have_url(re.compile(rf"^{re.escape(self.url)}/?$"))
-        if unlock and self.fixture.provider == "reachable":
-            self.unlock()
-
-    def unlock(self, code=ACCESS_CODE):
-        self.input("access-code").fill(code)
-        self.target("unlock-pages").tap()
+        if self.fixture.provider == "reachable" and not self.fixture.health_error:
+            expect(self.target("refresh-sites")).to_be_visible()
 
     def input(self, test_id, scope=None):
         host = self.target(test_id, scope)
@@ -192,15 +188,24 @@ class PagesBrowser(unittest.TestCase):
         self.open_site("Handbook")
         expect(self.target("site-detail")).to_contain_text("The folder is not there.")
 
-    def test_refused_access_code_then_unlock(self):
-        self.open(402, 874, slashless=True, unlock=False)
-        expect(self.target("access-code")).to_be_visible()
-        expect(self.row("Handbook")).to_have_count(0)
-        self.unlock("2" * 64)
-        expect(self.target("access-error")).to_contain_text(re.compile("access code", re.I))
-        expect(self.row("Handbook")).to_have_count(0)
-        self.unlock()
+    def test_workspace_loads_and_publishes_without_a_code(self):
+        self.open(402, 874)
         expect(self.row("Handbook")).to_be_visible()
+        expect(self.target("access-code")).to_have_count(0)
+        self.target(re.compile(r"^(compact-)?add-site$")).tap()
+        editor = self.target("site-editor")
+        self.input("field-name", editor).fill("Release Notes")
+        self.input("field-folder", editor).fill("/Sites/release-notes")
+        self.input("field-port", editor).fill("8083")
+        self.target("save-site", editor).tap()
+        expect(self.target("site-detail")).to_contain_text("Release Notes")
+        self.target("site-actions").tap()
+        self.target("remove-site").tap()
+        self.target("confirm-action").tap()
+        expect(self.row("Release Notes")).to_have_count(0)
+        self.assertEqual([
+            ("POST", "/api/workspace/sites"), ("DELETE", "/api/workspace/sites/3")
+        ], [(method, path) for method, path, _ in self.fixture.requests if method != "GET"])
 
     def test_provider_unavailable_then_retry(self):
         self.fixture.provider = "not-configured"
@@ -209,7 +214,6 @@ class PagesBrowser(unittest.TestCase):
         expect(self.row("Handbook")).to_have_count(0)
         self.fixture.provider = "reachable"
         self.target("retry-load").tap()
-        self.unlock()
         expect(self.row("Handbook")).to_be_visible()
         expect(self.target("server-status")).to_contain_text("Serving 2 sites")
 
@@ -228,14 +232,13 @@ class PagesBrowser(unittest.TestCase):
 
     def test_failed_load_recovers_with_one_try_again(self):
         self.fixture.health_error = "The node did not answer."
-        self.open(402, 874, unlock=False)
+        self.open(402, 874)
         retry = self.target("retry-load")
         expect(retry).to_have_count(1)
         expect(self.page.get_by_text("The node did not answer.")).to_be_visible()
         expect(self.row("Handbook")).to_have_count(0)
         self.fixture.health_error = None
         retry.tap()
-        self.unlock()
         expect(self.row("Handbook")).to_be_visible()
         expect(retry).to_have_count(0)
 
@@ -285,7 +288,7 @@ class PagesBrowser(unittest.TestCase):
         expect(editor).to_have_count(0)
         expect(self.target("site-detail")).to_contain_text("Release Notes")
         self.assertEqual(
-            [("POST", "/api/sites", {"name": "Release Notes", "folder": "/Sites/release-notes", "port": 8083})] * 2,
+            [("POST", "/api/workspace/sites", {"name": "Release Notes", "folder": "/Sites/release-notes", "port": 8083})] * 2,
             [entry for entry in self.fixture.requests if entry[0] == "POST"],
         )
         self.assertEqual(3, len(self.fixture.sites))
@@ -339,7 +342,7 @@ class PagesBrowser(unittest.TestCase):
             remove.tap()
         confirm.tap()
         expect(self.row("Handbook")).to_have_count(0)
-        self.assertEqual(["/api/sites/2", "/api/sites/2"],
+        self.assertEqual(["/api/workspace/sites/2", "/api/workspace/sites/2"],
                          [path for method, path, _ in self.fixture.requests if method == "DELETE"])
         self.assertIn(1, self.fixture.sites)
 

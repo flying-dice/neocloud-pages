@@ -13,8 +13,9 @@ As a person using NeoCloud, I want to open Pages and see its site workspace, so 
 - The tablet workspace shows a sidebar, site list and site detail. On a phone, the Sites screen comes first, with the sidebar and detail available from it.
 - On a stock node, the server card reports that hosting is unavailable. The workspace starts with no published sites and the Server Log explains why it has no entries.
 - The health endpoint continues to report the health of the Pages app itself.
-- When the node's provider is reachable and the person supplies the application access code, the workspace lists and searches actual sites, reports their serving state, and opens their configured addresses.
-- The authenticated person can add an approved folder with its own port and remove a site after confirmation. If add fails, the form keeps the values and shows the provider's reason.
+- The workspace opens without an access code, lists actual sites when the provider is reachable, and shows an unavailable state when the provider is absent or unreachable.
+- Workspace changes require the same-origin browser request header. Cross-site mutation requests are refused before reaching the provider. Agent routes continue to require their bearer.
+- The person can add an approved folder with its own port and remove a site after confirmation. If add fails, the form keeps the values and shows the provider's reason.
 - Settings and Server Log explain which operations the Alpha provider supports. The workspace keeps the last known list during a failed refresh and offers Try Again.
 
 ## Related

@@ -57,7 +57,19 @@ local function load_hyper()
 	return nil
 end
 
--- The workspace and agent API both require the access code configured by the operator.
+local function authorize_workspace(req)
+	local fetch_site = req:header("sec-fetch-site")
+	if fetch_site and fetch_site ~= "same-origin" and fetch_site ~= "none" then
+		return fail(403, "Send this change from the Pages workspace.")
+	end
+	-- The custom header makes cross-origin browser writes require a CORS preflight.
+	if req.method ~= "GET" and req.method ~= "HEAD" and req:header("x-workspace-request") ~= "1" then
+		return fail(403, "Send this change from the Pages workspace.")
+	end
+	return nil
+end
+
+-- Agents use the bearer configured by the operator.
 local function authorize(req)
 	local digest = env.get("PAGES_AGENT_TOKEN_SHA256")
 	if type(digest) ~= "string" or #digest ~= 64 or not digest:match("^%x+$") then
@@ -183,10 +195,19 @@ http.on_request(function(req)
 		end
 		return { status = "ok", provider = state }
 	end
+	local workspace = path == "/api/workspace/sites" or path:match("^/api/workspace/sites/%d+$") ~= nil
+	if workspace then
+		path = path:gsub("^/api/workspace/", "/api/")
+	end
 	if path ~= "/api/sites" and not path:match("^/api/sites/%d+$") then
 		return fail(404, "Not found")
 	end
-	local denied = authorize(req)
+	local denied
+	if workspace then
+		denied = authorize_workspace(req)
+	else
+		denied = authorize(req)
+	end
 	if denied then
 		return denied
 	end
@@ -202,7 +223,7 @@ http.on_request(function(req)
 			return list_sites(p)
 		elseif method == "POST" then
 			return add_site(req, p)
-		elseif method == "DELETE" then
+		elseif method == "DELETE" and not workspace then
 			-- `remove_site { name }`: every site with exactly that name; removing by id is the safe form
 			local name = req:param("name")
 			if not name or name == "" then

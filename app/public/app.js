@@ -6,14 +6,13 @@ const root = byId('pages');
 const editor = byId('editor');
 const confirmation = byId('confirmation');
 const search = byId('site-search');
-const accessCode = test('access-code');
 const fields = Object.fromEntries(['name', 'folder', 'port'].map(name => [name, byId(`field-${name}`)]));
 const wide = matchMedia('(min-width: 900px)');
 const apiURL = new URL('./api/', location.href);
 const onNode = location.hostname === '127.0.0.1' || location.hostname === 'localhost' || location.hostname === '[::1]';
 
 const state = {
-  token: '', provider: '', sites: [], selected: null, query: '', loaded: false,
+  provider: '', sites: [], selected: null, query: '', loaded: false,
   busy: false, problem: '', loadFailure: false, action: null,
 };
 let editorInvoker;
@@ -64,7 +63,7 @@ function showRows() {
       </button>${siteSwitch(site, 'site-switch')}
     </li>`).join('');
   const empty = byId('list-empty');
-  empty.hidden = Boolean(sites.length) || state.provider === 'reachable' && !state.token || state.busy;
+  empty.hidden = Boolean(sites.length) || state.busy;
   empty.textContent = state.query.trim() ? `No site matches “${state.query.trim()}”` :
     state.loadFailure ? 'Pages Didn’t Load' :
     'No sites yet. An operator-approved folder can be published as a site.';
@@ -110,22 +109,20 @@ function showDetail() {
 }
 
 function render() {
-  const available = state.loaded && state.token && !state.problem && !state.busy;
+  const available = state.loaded && !state.problem && !state.busy;
   for (const control of document.querySelectorAll('[data-action="add"]')) {
     control.disabled = !available || state.sites.length >= 100;
   }
   test('search-toggle').disabled = !state.sites.length;
-  byId('access').hidden = state.provider !== 'reachable' || Boolean(state.token);
   test('retry-load').disabled = state.busy;
   test('refresh-sites').hidden = !state.loaded || Boolean(state.problem);
   test('refresh-sites').disabled = state.busy;
-  test('unlock-pages').disabled = state.busy || !/^[0-9a-f]{64}$/i.test(accessCode.text.trim());
   byId('notice').hidden = !state.problem;
   byId('notice-heading').textContent = state.loadFailure ? 'Pages Didn’t Load' : 'Hosting unavailable';
   byId('notice-copy').textContent = state.problem;
   const count = state.sites.filter(site => site.served).length;
   const status = state.problem ? (state.loadFailure ? 'Pages Didn’t Load' : 'Hosting unavailable') :
-    !state.provider ? 'Loading Pages' : !state.token ? 'Locked' :
+    !state.provider ? 'Loading Pages' :
     state.busy ? 'Working…' : count ? `Serving ${count} ${count === 1 ? 'site' : 'sites'}` :
     state.sites.length ? 'Nothing to serve' : 'No sites yet';
   const serverCard = byId('server-card');
@@ -136,21 +133,15 @@ function render() {
   showDetail();
 }
 
-class PagesError extends Error {
-  constructor(message, status) {
-    super(message);
-    this.status = status;
-  }
-}
-
 async function request(path, options = {}) {
   const headers = new Headers();
-  if (state.token && path !== 'health') headers.set('Authorization', `Bearer ${state.token}`);
+  if (path !== 'health') path = `workspace/${path}`;
+  if (options.method) headers.set('X-Workspace-Request', '1');
   if (options.body) headers.set('Content-Type', 'application/json');
   const response = await fetch(new URL(path, apiURL), { ...options, headers, cache: 'no-store' });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload) {
-    throw new PagesError(payload?.error ?? 'Pages could not complete the request.', response.status);
+    throw new Error(payload?.error ?? 'Pages could not complete the request.');
   }
   return payload;
 }
@@ -175,7 +166,7 @@ async function reload({ checkHealth = true } = {}) {
     state.loadFailure = false;
     if (state.provider !== 'reachable') {
       state.problem = providerProblems[state.provider] ?? providerProblems.error;
-    } else if (state.token) {
+    } else {
       const result = await request('sites');
       if (!Array.isArray(result.sites) || !result.server) throw new Error('Pages received an unreadable site list.');
       state.problem = result.server.problem ?? '';
@@ -189,23 +180,10 @@ async function reload({ checkHealth = true } = {}) {
         state.selected = selected?.id ?? state.sites[0]?.id ?? null;
       }
       state.loaded = true;
-    } else {
-      state.problem = '';
     }
   } catch (error) {
-    if (error.status === 401) {
-      state.token = '';
-      state.problem = '';
-      state.sites = [];
-      state.selected = null;
-      state.loaded = false;
-      root.dataset.screen = 'list';
-      byId('access-error').textContent = error.message;
-      byId('access-error').hidden = false;
-    } else {
-      state.loadFailure = true;
-      state.problem = error.message || 'The node did not answer.';
-    }
+    state.loadFailure = true;
+    state.problem = error.message || 'The node did not answer.';
   } finally {
     state.busy = false;
     placeStatus();
@@ -394,14 +372,6 @@ function action(event) {
       placeStatus();
       document.querySelector('[aria-current="true"][data-testid="open-site"]')?.focus();
       break;
-    case 'unlock':
-      if (state.busy || !/^[0-9a-f]{64}$/i.test(accessCode.text.trim())) break;
-      state.token = accessCode.text.trim();
-      accessCode.text = '';
-      control.disabled = true;
-      byId('access-error').hidden = true;
-      void reload({ checkHealth: false });
-      break;
     case 'reload': void reload(); break;
     case 'search':
       search.hidden = !search.hidden;
@@ -464,8 +434,6 @@ document.addEventListener('editingChanged', event => {
     }
     placeStatus();
     showRows();
-  } else if (event.target === accessCode) {
-    test('unlock-pages').disabled = !/^[0-9a-f]{64}$/i.test(accessCode.text.trim());
   } else if (editor.contains(event.target)) {
     updateEditor();
   }
@@ -486,8 +454,6 @@ document.addEventListener('keydown', event => {
 wide.addEventListener('change', closeSidebar);
 matchMedia('(min-width: 700px)').addEventListener('change', placeStatus);
 placeStatus();
-await Promise.all([accessCode, search, ...Object.values(fields)].map(control => control.updateComplete));
-inputOf(accessCode).setAttribute('aria-label', 'Application access code');
-inputOf(accessCode).setAttribute('autocomplete', 'off');
+await Promise.all([search, ...Object.values(fields)].map(control => control.updateComplete));
 inputOf(search).setAttribute('aria-label', 'Search Sites');
 void reload();

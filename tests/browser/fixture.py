@@ -29,7 +29,7 @@ def serve(public_dir, api):
             if path.startswith(f"{MOUNT}/api/"):
                 size = int(self.headers.get("Content-Length", "0"))
                 data = json.loads(self.rfile.read(size)) if size else None
-                status, result = api.reply(self.command, path.removeprefix(MOUNT), data, self.headers.get("Authorization"))
+                status, result = api.reply(self.command, path.removeprefix(MOUNT), data, self.headers)
                 body = json.dumps(result).encode("utf-8") if result is not None else b""
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
@@ -86,17 +86,26 @@ class Pages:
             return dict(state="absent", sharedPort=None, problem="The Pages provider is not configured.")
         return dict(state="running" if self.sites else "absent", sharedPort=None, problem=None)
 
-    def reply(self, method, path, data, authorization):
+    def reply(self, method, path, data, headers):
         self.requests.append((method, path, data))
         if method == "GET" and path == "/api/health":
             if self.health_error:
                 return 503, {"error": self.health_error}
             return 200, dict(status="ok", provider=self.provider)
+        workspace = path.startswith("/api/workspace/")
+        authorization = headers.get("Authorization")
+        if workspace:
+            if (headers.get("Sec-Fetch-Site") not in (None, "none", "same-origin")
+                    or method != "GET" and headers.get("X-Workspace-Request") != "1"):
+                return 403, {"error": "Open Pages from the configured workspace origin."}
+            if authorization:
+                self.unexpected.append("Unexpected credential on workspace request")
+            path = path.replace("/api/workspace/", "/api/", 1)
         site_match = re.fullmatch(r"/api/sites/(\d+)", path)
         if path != "/api/sites" and not site_match:
             self.unexpected.append(f"{method} {path}")
             return 404, {"error": "Unexpected fixture request."}
-        if authorization != f"Bearer {ACCESS_CODE}":
+        if not workspace and authorization != f"Bearer {ACCESS_CODE}":
             return 401, {"error": "Enter the application access code."}
         if method == "GET" and path == "/api/sites":
             if self.list_error:
