@@ -140,11 +140,8 @@ ui-switch[disabled] { opacity: 1; }
 .site-limits { margin-top: 6px; font-size: 13px; }
 .tinted { background: var(--wash); border-radius: 999px; }
 .tinted::part(content) { padding-inline: 13px; }
-.empty, .access, .info-card { padding: 14px; color: var(--muted); }
-.access { display: grid; justify-items: start; gap: 8px; margin-top: 13px; }
-.access h2 { color: var(--ink); font-size: 17px; }
-.access ui-text-field { width: 100%; }
-.access [role="alert"], #form-error { color: var(--danger); }
+.empty, .info-card { padding: 14px; color: var(--muted); }
+#form-error { color: var(--danger); }
 .notice { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 16px; color: var(--warn); background: color-mix(in srgb, var(--warn) 9%, var(--paper)); border-bottom: 1px solid var(--divider); }
 .notice p { font-size: 14px; margin-top: 3px; }
 .action-menu { position: absolute; inset-inline-end: 13px; top: 44px; z-index: 2; padding-inline: 8px; border: 1px solid var(--divider); box-shadow: 0 4px 14px rgb(0 0 0 / 13%); }
