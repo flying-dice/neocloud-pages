@@ -19,6 +19,13 @@ As a person using NeoCloud, I want to open Pages and see its site workspace, so 
 
 ## Related
 
+| Installed Pages workspace | Light | Dark |
+| --- | --- | --- |
+| iPad | [Site list and detail](../designs/images/pages-fleet-ipad-light.png) | [Site list and detail](../designs/images/pages-fleet-ipad-dark.png) |
+| iPhone | [Site list](../designs/images/pages-fleet-iphone-light.png) | [Site list](../designs/images/pages-fleet-iphone-dark.png) |
+
+The captures show three synthetic folders served by the real provider on localhost. The installed app retained a draft after the provider refused a missing folder. Submitting a valid folder published the test index, and confirming removal cleared the publication.
+
 - [Approved visual baseline](../approval/index.md)
 - [Pages window](../designs/002-pages-window.md)
 - [NeoCloud hosting availability](../decisions/013-neocloud-hosting-availability.md)
