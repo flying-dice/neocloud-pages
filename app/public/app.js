@@ -1,4 +1,4 @@
-import './uikit.js';
+import { observeWorkspaceBreakpointFocus } from './uikit.js';
 
 const byId = id => document.getElementById(id);
 const test = name => document.querySelector(`[data-testid="${name}"]`);
@@ -8,6 +8,7 @@ const confirmation = byId('confirmation');
 const search = byId('site-search');
 const fields = Object.fromEntries(['name', 'folder', 'port'].map(name => [name, byId(`field-${name}`)]));
 const wide = matchMedia('(min-width: 900px)');
+const sideBySide = matchMedia('(min-width: 700px)');
 const apiURL = new URL('./api/', location.href);
 const onNode = location.hostname === '127.0.0.1' || location.hostname === 'localhost' || location.hostname === '[::1]';
 
@@ -333,7 +334,7 @@ async function confirm() {
 function changeSection(section) {
   root.dataset.section = section;
   root.dataset.screen = 'list';
-  closeSidebar();
+  setSidebar(false);
   byId('compact-title').textContent = { sites: 'Pages', settings: 'Settings', log: 'Server Log' }[section];
   for (const link of document.querySelectorAll('nav ui-button')) {
     if (link.dataset.action === section) link.setAttribute('aria-current', 'page');
@@ -347,29 +348,28 @@ function placeStatus() {
   const sidebar = document.querySelector('.sidebar');
   const inSidebar = wide.matches || root.classList.contains('show-primary');
   const inSites = root.dataset.section === 'sites' &&
-    (root.dataset.screen === 'list' || matchMedia('(min-width: 700px)').matches);
+    (root.dataset.screen === 'list' || sideBySide.matches);
   (inSidebar ? sidebar : byId(inSites ? 'compact-status' : 'secondary-status')).append(card);
 }
 
-function closeSidebar() {
-  root.classList.remove('show-primary');
-  byId('sidebar-toggle').setAttribute('aria-expanded', 'false');
-  document.querySelector('.workspace').inert = false;
+function sidebarReturnTarget() {
+  return !sideBySide.matches && root.dataset.screen === 'detail' ?
+    byId('detail-title') || test('back-to-sites') : byId('sidebar-toggle');
+}
+
+function setSidebar(open, moveFocus = false) {
+  root.classList.toggle('show-primary', open);
+  byId('sidebar-toggle').setAttribute('aria-expanded', String(open));
+  document.querySelector('.workspace').inert = open;
   placeStatus();
+  if (moveFocus) (open ? test(`nav-${root.dataset.section}`) : sidebarReturnTarget()).focus();
 }
 
 function action(event) {
   const control = event.target.closest('[data-action]');
   if (!control || control.disabled || (event.type === 'click' && control.localName === 'ui-button')) return;
   switch (control.dataset.action) {
-    case 'sidebar': {
-      const open = root.classList.toggle('show-primary');
-      byId('sidebar-toggle').setAttribute('aria-expanded', String(open));
-      document.querySelector('.workspace').inert = open;
-      placeStatus();
-      (open ? test(`nav-${root.dataset.section}`) : byId('sidebar-toggle')).focus();
-      break;
-    }
+    case 'sidebar': setSidebar(!root.classList.contains('show-primary'), true); break;
     case 'sites': case 'settings': case 'log': changeSection(control.dataset.action); break;
     case 'back':
       root.dataset.screen = 'list';
@@ -447,16 +447,29 @@ confirmation.addEventListener('cancel', event => { event.preventDefault(); close
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || confirmation.open || editor.open) return;
   if (root.classList.contains('show-primary')) {
-    closeSidebar();
-    byId('sidebar-toggle').focus();
+    setSidebar(false, true);
   } else if (byId('site-actions') && !byId('site-actions').hidden) {
     byId('site-actions').hidden = true;
     test('site-actions').setAttribute('aria-expanded', 'false');
     test('site-actions').focus();
   }
 });
-wide.addEventListener('change', closeSidebar);
-matchMedia('(min-width: 700px)').addEventListener('change', placeStatus);
+observeWorkspaceBreakpointFocus(root, {
+  breakpoints: [wide, sideBySide],
+  onChange(breakpoint) {
+    if (breakpoint === wide) setSidebar(false);
+    else placeStatus();
+  },
+  fallback(previousFocus) {
+    if (previousFocus === byId('sidebar-toggle') || test('pages-sidebar').contains(previousFocus)) {
+      return wide.matches ? test('pages-sidebar-title') : sidebarReturnTarget();
+    }
+    if (previousFocus === test('back-to-sites') || !sideBySide.matches && root.dataset.screen === 'detail') {
+      return byId('detail-title') || test('back-to-sites');
+    }
+    return byId(`${root.dataset.section}-title`);
+  },
+});
 placeStatus();
 await Promise.all([search, ...Object.values(fields)].map(control => control.updateComplete));
 inputOf(search).setAttribute('aria-label', 'Search Sites');

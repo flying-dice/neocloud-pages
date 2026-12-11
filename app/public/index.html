@@ -20,7 +20,7 @@
   <ui-window draws-system-chrome="false" tint-color="var(--accent)">
     <div class="pages ui-workspace ui-workspace--two-pane ui-workspace--compact-drawer show-detail" id="pages" data-section="sites" data-screen="list">
       <aside class="sidebar ui-workspace-pane ui-workspace-primary" aria-label="Pages" data-testid="pages-sidebar">
-        <header><h2>Pages</h2><ui-button class="sidebar-close ui-workspace-primary-back ui-toolbar-icon" configuration="plain" image="caret-left" aria-label="Close sidebar" data-action="sidebar" data-testid="sidebar-close"></ui-button></header>
+        <header><h2 tabindex="-1" data-testid="pages-sidebar-title">Pages</h2><ui-button class="sidebar-close ui-workspace-primary-back ui-toolbar-icon" configuration="plain" image="caret-left" aria-label="Close sidebar" data-action="sidebar" data-testid="sidebar-close"></ui-button></header>
         <nav aria-label="Sections">
           <ui-button configuration="plain" image="globe" title="Sites" data-action="sites" data-testid="nav-sites" aria-current="page"></ui-button>
           <ui-button configuration="plain" image="gear-six" title="Settings" data-action="settings" data-testid="nav-settings"></ui-button>
