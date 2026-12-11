@@ -341,14 +341,14 @@ function changeSection(section) {
 function placeStatus() {
   const card = byId('server-card');
   const sidebar = document.querySelector('.sidebar');
-  const inSidebar = wide.matches || root.classList.contains('sidebar-open');
+  const inSidebar = wide.matches || root.classList.contains('show-primary');
   const inSites = root.dataset.section === 'sites' &&
     (root.dataset.screen === 'list' || matchMedia('(min-width: 700px)').matches);
   (inSidebar ? sidebar : byId(inSites ? 'compact-status' : 'secondary-status')).append(card);
 }
 
 function closeSidebar() {
-  root.classList.remove('sidebar-open');
+  root.classList.remove('show-primary');
   byId('sidebar-toggle').setAttribute('aria-expanded', 'false');
   document.querySelector('.workspace').inert = false;
   placeStatus();
@@ -359,7 +359,7 @@ function action(event) {
   if (!control || control.disabled || (event.type === 'click' && control.localName === 'ui-button')) return;
   switch (control.dataset.action) {
     case 'sidebar': {
-      const open = root.classList.toggle('sidebar-open');
+      const open = root.classList.toggle('show-primary');
       byId('sidebar-toggle').setAttribute('aria-expanded', String(open));
       document.querySelector('.workspace').inert = open;
       placeStatus();
@@ -442,7 +442,7 @@ editor.addEventListener('cancel', event => { event.preventDefault(); cancelEdito
 confirmation.addEventListener('cancel', event => { event.preventDefault(); closeConfirmation(); });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || confirmation.open || editor.open) return;
-  if (root.classList.contains('sidebar-open')) {
+  if (root.classList.contains('show-primary')) {
     closeSidebar();
     byId('sidebar-toggle').focus();
   } else if (byId('site-actions') && !byId('site-actions').hidden) {

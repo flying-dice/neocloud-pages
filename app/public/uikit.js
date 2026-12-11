@@ -2159,7 +2159,7 @@ var dt = class {
 	textFieldRoundedRectCornerRadius: 6,
 	searchFieldCornerRadius: 6,
 	alertCornerRadius: 10,
-	actionSheetCornerRadius: 12,
+	actionSheetCornerRadius: 10,
 	menuCornerRadius: 10,
 	popoverCornerRadius: 10,
 	sheetCornerRadius: 12,
@@ -2170,7 +2170,6 @@ var dt = class {
 	listInsetGroupedInset: 12,
 	sidebarCellMinHeight: 28,
 	sidebarCellHorizontalInset: 10,
-	menuRowMinHeight: 28,
 	menuRowInsetH: 12,
 	menuGroupSeparatorHeight: 6,
 	buttonMiniInsetV: 3,
@@ -25422,7 +25421,7 @@ var ga = {
 	continue: "next"
 }, va = class extends $ {
 	constructor() {
-		super(...arguments), this.text = "", this.placeholder = null, this.font = "body", this.textColor = null, this.textAlignment = "natural", this.borderStyle = "none", this.clearButtonMode = "never", this.leftViewMode = "never", this.rightViewMode = "never", this.isSecureTextEntry = !1, this.keyboardType = "default", this.returnKeyType = "default", this.autocapitalizationType = "sentences", this.autocorrectionType = "default", this.spellCheckingType = "default", this.clearsOnBeginEditing = !1, this.delegate = null, this.isEditing = !1, this.onBeforeInput = (e) => {
+		super(...arguments), this.text = "", this.placeholder = null, this.maxLength = null, this.font = "body", this.textColor = null, this.textAlignment = "natural", this.borderStyle = "none", this.clearButtonMode = "never", this.leftViewMode = "never", this.rightViewMode = "never", this.isSecureTextEntry = !1, this.keyboardType = "default", this.returnKeyType = "default", this.autocapitalizationType = "sentences", this.autocorrectionType = "default", this.spellCheckingType = "default", this.clearsOnBeginEditing = !1, this.delegate = null, this.isEditing = !1, this.onBeforeInput = (e) => {
 			let t = this.delegate?.shouldChangeCharactersIn;
 			if (!t) return;
 			let n = ba(e.target, e);
@@ -25450,6 +25449,10 @@ var ga = {
 			...$.properties,
 			text: {},
 			placeholder: {},
+			maxLength: {
+				type: Number,
+				attribute: "maxlength"
+			},
 			font: {},
 			textColor: { attribute: "text-color" },
 			textAlignment: { attribute: "text-alignment" },
@@ -25557,6 +25560,7 @@ var ga = {
 		return `${Kr(this.font)};color:${M(this.textColor, "var(--ui-color-label)")};text-align:${Li(this.textAlignment)}`;
 	}
 	#e;
+	get inputRole() {}
 	render() {
 		let e = {
 			none: "off",
@@ -25566,6 +25570,7 @@ var ga = {
 		}[this.autocapitalizationType];
 		return w`${this.renderBorder()}${this.renderLeading()}
       <input part="input" .value=${this.text} placeholder=${this.placeholder ?? ""} type=${this.isSecureTextEntry ? "password" : "text"}
+        role=${this.inputRole ?? T} maxlength=${this.maxLength ?? T}
         inputmode=${ga[this.keyboardType]} enterkeyhint=${_a[this.returnKeyType] ?? "enter"} autocapitalize=${e}
         autocorrect=${this.autocorrectionType === "no" ? "off" : "on"} ?disabled=${!this.effectivelyEnabled} style=${this.inputStyle()}
         @beforeinput=${this.onBeforeInput}
@@ -25652,18 +25657,32 @@ function ba(e, t) {
 	}
 }
 K("ui-text-field", va), K("ui-search-text-field", class extends va {
+	static {
+		this.properties = {
+			...va.properties,
+			appearance: { reflect: !0 }
+		};
+	}
 	constructor() {
-		super(), this.placeholder = "Search", this.clearButtonMode = "whileEditing", this.returnKeyType = "search", this.keyboardType = "webSearch";
+		super(), this.appearance = "bordered", this.placeholder = "Search", this.clearButtonMode = "whileEditing", this.returnKeyType = "search", this.keyboardType = "webSearch";
 	}
 	static {
 		this.styles = [va.styles, x`
     :host { height: var(--ui-m-search-field-height); padding-inline: var(--ui-m-search-field-icon-leading) 8px; }
+    :host(:is([appearance=grouped], [appearance=capsule])) input { font-family: inherit !important; font-size: 17px !important; }
+    :host(:is([appearance=grouped], [appearance=capsule])) .clear {
+      box-sizing: border-box; width: 44px; min-height: 44px; justify-content: center; padding: 0;
+    }
     .glass { display: flex; align-items: center; margin-inline-end: var(--ui-m-search-field-icon-text-spacing); }
     /* probe: UISearchBarTextFieldLabel color = placeholderText */
   `];
 	}
+	get inputRole() {
+		return "searchbox";
+	}
 	renderBorder() {
-		return w`<ui-shape part="background" .radius=${6} fill="var(--ui-color-system-background)" stroke=${this.isEditing ? "var(--ui-tint)" : "color-mix(in srgb, var(--ui-color-label) 22%, transparent)"} stroke-width=${this.isEditing ? 2 : 1}></ui-shape>`;
+		let e = this.appearance === "bordered";
+		return w`<ui-shape part="background" .radius=${e ? 6 : this.appearance === "capsule" ? 999 : 10} fill=${e ? "var(--ui-color-system-background)" : "var(--ui-search-field-fill, light-dark(#e6e6eb, #2c2c2e))"} stroke=${this.isEditing ? "var(--ui-tint)" : e ? "color-mix(in srgb, var(--ui-color-label) 22%, transparent)" : "transparent"} stroke-width=${this.isEditing ? 2 : 1}></ui-shape>`;
 	}
 	renderLeading() {
 		return w`<span class="glass"><ui-image-view image="magnifyingglass" point-size="17" symbol-weight="regular" tint-color="secondaryLabel"></ui-image-view></span>`;

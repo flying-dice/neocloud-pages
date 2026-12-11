@@ -6,19 +6,21 @@
   <meta name="color-scheme" content="light dark">
   <link rel="icon" href="data:,">
   <title>Pages</title>
+  <link rel="stylesheet" id="uikit-styles">
   <link rel="stylesheet" id="app-styles">
   <script>
     if (/^\/apps\/[^/]+$/.test(location.pathname)) {
       history.replaceState(null, '', location.pathname + '/' + location.search + location.hash);
     }
+    document.querySelector('#uikit-styles').href = './uikit.css';
     document.querySelector('#app-styles').href = './style.css';
   </script>
 </head>
 <body>
   <ui-window draws-system-chrome="false" tint-color="var(--accent)">
-    <div class="pages" id="pages" data-section="sites" data-screen="list">
-      <aside class="sidebar" aria-label="Pages" data-testid="pages-sidebar">
-        <header><h2>Pages</h2><ui-button class="sidebar-close" configuration="plain" image="caret-left" aria-label="Close sidebar" data-action="sidebar" data-testid="sidebar-close"></ui-button></header>
+    <div class="pages ui-workspace ui-workspace--two-pane ui-workspace--compact-drawer show-detail" id="pages" data-section="sites" data-screen="list">
+      <aside class="sidebar ui-workspace-pane ui-workspace-primary" aria-label="Pages" data-testid="pages-sidebar">
+        <header><h2>Pages</h2><ui-button class="sidebar-close ui-workspace-primary-back ui-toolbar-icon" configuration="plain" image="caret-left" aria-label="Close sidebar" data-action="sidebar" data-testid="sidebar-close"></ui-button></header>
         <nav aria-label="Sections">
           <ui-button configuration="plain" image="globe" title="Sites" data-action="sites" data-testid="nav-sites" aria-current="page"></ui-button>
           <ui-button configuration="plain" image="gear-six" title="Settings" data-action="settings" data-testid="nav-settings"></ui-button>
@@ -29,19 +31,19 @@
           <span id="server-context">Docker · This machine</span>
         </div>
       </aside>
-      <main class="workspace">
+      <main class="workspace ui-workspace-pane ui-workspace-detail">
         <header class="compact-bar">
-          <ui-button class="glass" id="sidebar-toggle" configuration="plain" image="sidebar" aria-label="Open sidebar" aria-expanded="false" data-action="sidebar" data-testid="sidebar-toggle"></ui-button>
+          <ui-button class="ui-toolbar-icon ui-toolbar-icon--glass" id="sidebar-toggle" configuration="plain" image="sidebar" aria-label="Open sidebar" aria-expanded="false" data-action="sidebar" data-testid="sidebar-toggle"></ui-button>
           <ui-button class="navigation-back" configuration="plain" image="caret-left" title="Sites" data-action="back" data-testid="back-to-sites"></ui-button>
           <strong id="compact-title">Pages</strong>
-          <ui-button class="glass compact-add" configuration="plain" image="plus" aria-label="Add Site" data-action="add" data-testid="compact-add-site" disabled></ui-button>
+          <ui-button class="ui-toolbar-icon ui-toolbar-icon--glass compact-add" configuration="plain" image="plus" aria-label="Add Site" data-action="add" data-testid="compact-add-site" disabled></ui-button>
         </header>
         <div class="notice" id="notice" hidden>
           <div><strong id="notice-heading"></strong><p id="notice-copy" role="status"></p></div>
           <ui-button configuration="plain" title="Try Again" data-action="reload" data-testid="retry-load"></ui-button>
         </div>
         <div id="secondary-status"></div>
-        <div class="columns">
+        <div class="columns ui-workspace-scroll">
           <section class="sites" aria-labelledby="sites-title">
             <header class="section-bar"><h1 id="sites-title" tabindex="-1">Sites</h1>
               <ui-button class="wide-add" configuration="plain" image="plus" aria-label="Add Site" data-action="add" data-testid="add-site" disabled></ui-button>
@@ -52,7 +54,7 @@
               <ui-button configuration="plain" image="magnifying-glass" aria-label="Search sites" aria-expanded="false" data-action="search" data-testid="search-toggle" disabled></ui-button>
             </div>
             <ui-search-text-field id="site-search" placeholder="Search Sites" data-testid="site-search" hidden></ui-search-text-field>
-            <ul id="site-list" class="site-list" data-testid="site-list"></ul>
+            <ul id="site-list" class="site-list ui-list" data-testid="site-list"></ul>
             <div id="list-empty" class="group empty" data-testid="list-empty" hidden></div>
           </section>
           <section id="detail" class="detail" aria-label="Site detail" data-testid="site-detail"></section>
@@ -71,7 +73,7 @@
           </section>
         </div>
       </main>
-      <button type="button" class="scrim" data-action="sidebar" aria-label="Close sidebar" tabindex="-1"></button>
+      <button type="button" class="ui-workspace-scrim" data-action="sidebar" aria-label="Close sidebar" tabindex="-1"></button>
     </div>
     <dialog id="editor" aria-labelledby="editor-title" data-testid="site-editor">
       <header><ui-button configuration="plain" title="Cancel" data-action="cancel-editor" data-testid="cancel-site"></ui-button>
@@ -87,7 +89,7 @@
         <p id="form-error" role="alert" data-testid="form-error" hidden></p>
       </div>
     </dialog>
-    <dialog id="confirmation" aria-labelledby="confirm-title" aria-describedby="confirm-copy" data-testid="confirmation">
+    <dialog id="confirmation" class="ui-sheet" aria-labelledby="confirm-title" aria-describedby="confirm-copy" data-testid="confirmation">
       <h2 id="confirm-title"></h2><p id="confirm-copy"></p>
       <footer><ui-button configuration="plain" data-action="cancel-confirmation" data-testid="cancel-confirmation"></ui-button>
         <ui-button class="danger" configuration="plain" data-action="confirm" data-testid="confirm-action"></ui-button></footer>

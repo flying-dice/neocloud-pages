@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from fixture import Pages, serve
+from fixture import Pages, serve, site
 
 
 class PagesBrowser(unittest.TestCase):
@@ -63,6 +63,27 @@ class PagesBrowser(unittest.TestCase):
         self.target("open-site", self.row(name)).tap()
         expect(self.target("site-detail")).to_contain_text(name)
 
+    def capture(self, name):
+        if options.screenshots:
+            self.page.evaluate("document.fonts.ready")
+            self.page.screenshot(
+                path=options.screenshots / f"{options.browser}-{name}.png",
+                animations="disabled",
+            )
+
+    def assert_toolbar_center(self, test_id):
+        control = self.page.get_by_test_id(test_id)
+        target = control.bounding_box()
+        icon = control.locator('[part="image"]').bounding_box()
+        self.assertAlmostEqual(target["width"], 44, delta=0.5)
+        self.assertAlmostEqual(target["height"], 44, delta=0.5)
+        for axis, side in (("x", "width"), ("y", "height")):
+            self.assertAlmostEqual(
+                target[axis] + target[side] / 2,
+                icon[axis] + icon[side] / 2,
+                delta=2,
+            )
+
     def no_overflow(self):
         self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"),
                              self.page.viewport_size["width"])
@@ -113,6 +134,31 @@ class PagesBrowser(unittest.TestCase):
                     )
             if len(backgrounds) == 2:
                 self.assertNotEqual(backgrounds["light"], backgrounds["dark"])
+
+    def test_reference_workspace_and_toolbar_placement(self):
+        release_notes = site(3, "Release Notes", "/Sites/release-notes", 8083)
+        release_notes.update(enabled=False, served=False)
+        self.fixture.sites[release_notes["id"]] = release_notes
+        for name, width, height in (
+            ("desktop", 1280, 900), ("ipad", 1032, 1352), ("tablet", 834, 1210),
+            ("landscape", 874, 402), ("iphone", 402, 815),
+        ):
+            for theme in ("light", "dark"):
+                with self.subTest(name=name, theme=theme):
+                    self.open(width, height, theme, slashless=True)
+                    expect(self.target("site-count")).to_have_text("3 sites")
+                    if width < 900:
+                        self.assert_toolbar_center("sidebar-toggle")
+                        self.assert_toolbar_center("compact-add-site")
+                    if width >= 700:
+                        self.open_site("Handbook")
+                    if name == "ipad":
+                        sidebar = self.page.get_by_test_id("pages-sidebar").bounding_box()
+                        detail = self.target("site-detail").bounding_box()
+                        self.assertAlmostEqual(sidebar["width"], 210, delta=2)
+                        self.assertAlmostEqual(detail["x"], 531, delta=2)
+                    self.no_overflow()
+                    self.capture(f"reference-{name}-{theme}")
 
     def test_search_by_name_and_folder(self):
         self.open()
@@ -352,10 +398,13 @@ if __name__ == "__main__":
     parser.add_argument("--browser", choices=("chromium", "webkit"), default="chromium")
     parser.add_argument("--browser-executable", type=Path)
     parser.add_argument("--public-dir", type=Path, required=True)
+    parser.add_argument("--screenshots", type=Path)
     parser.add_argument("tests", nargs="*", help="Optional unittest test names")
     options = parser.parse_args()
     if not (options.public_dir / "index.html").is_file():
         parser.error("--public-dir must contain the extracted release's index.html")
+    if options.screenshots:
+        options.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
         browser = getattr(playwright, options.browser).launch(executable_path=options.browser_executable)
         unittest.main(argv=[__file__, "-v", *options.tests])
