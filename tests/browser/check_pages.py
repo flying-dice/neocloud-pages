@@ -159,6 +159,9 @@ class PagesBrowser(unittest.TestCase):
                         self.assertAlmostEqual(detail["x"], 531, delta=2)
                     self.no_overflow()
                     self.capture(f"reference-{name}-{theme}")
+                    if name == "iphone":
+                        self.open_site("Handbook")
+                        self.capture(f"reference-iphone-detail-{theme}")
 
     def test_search_by_name_and_folder(self):
         self.open()
@@ -186,6 +189,7 @@ class PagesBrowser(unittest.TestCase):
         control = self.target("open-site", row)
         self.assert_target_size(control)
         expect(control).to_have_accessible_name(re.compile("Handbook", re.I))
+        expect(control).to_have_accessible_description("Site is On")
         for _ in range(30):
             self.page.keyboard.press("Tab")
             if control.evaluate("el => el.matches(':focus-within')"):
@@ -200,7 +204,6 @@ class PagesBrowser(unittest.TestCase):
         self.assert_target_size(link)
         expect(detail.get_by_text("Serving", exact=True)).to_be_visible()
         expect(self.target("edit-site", detail)).to_be_disabled()
-        expect(self.target("detail-switch", detail)).to_be_disabled()
         self.context.route("http://127.0.0.1:8082/", lambda route: route.fulfill(
             status=200, content_type="text/html", body="<h1>Published Handbook</h1>"
         ))
@@ -208,6 +211,37 @@ class PagesBrowser(unittest.TestCase):
             link.tap()
         expect(opened.value).to_have_url("http://127.0.0.1:8082/")
         expect(opened.value.get_by_role("heading", name="Published Handbook")).to_be_visible()
+
+    def test_site_state_is_read_only_in_list_and_detail(self):
+        self.fixture.sites[2].update(enabled=False, served=False)
+        self.fixture.sites.update({index: site(index, f"Sample {index}", f"/Sites/sample-{index}", 8080 + index)
+                                   for index in range(3, 21)})
+        for width, height in ((402, 815), (834, 1210), (1280, 900)):
+            with self.subTest(width=width):
+                self.open(width, height)
+                enabled = self.target("site-state-1")
+                disabled = self.target("site-state-2")
+                expect(enabled).to_have_text("Site is On")
+                expect(disabled).to_have_text("Site is Off")
+                list_limits = self.target("list-state-limits")
+                expect(list_limits).to_contain_text("can’t turn sites on or off")
+                expect(list_limits).to_be_in_viewport()
+                self.assertEqual(disabled.evaluate("element => element.tabIndex"), -1)
+                disabled.tap()
+                detail = self.target("detail-site-state")
+                if width < 700:
+                    expect(detail).to_have_count(0)
+                else:
+                    expect(detail).to_have_text("On")
+                self.open_site("Handbook")
+                expect(detail).to_have_text("Off")
+                detail_limits = self.target("detail-state-limits")
+                expect(detail_limits).to_contain_text("switching sites on or off are unavailable")
+                expect(detail_limits).to_be_in_viewport()
+                detail.tap()
+                expect(detail).to_have_text("Off")
+                self.assertEqual(detail.evaluate("element => element.tabIndex"), -1)
+        self.assertTrue(all(method == "GET" for method, _, _ in self.fixture.requests))
 
     def test_remote_app_origin_does_not_link_to_the_viewers_loopback(self):
         fixture_origin = f"http://{urlsplit(self.url).netloc}"

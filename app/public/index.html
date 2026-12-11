@@ -49,7 +49,10 @@
               <ui-button class="wide-add" configuration="plain" image="plus" aria-label="Add Site" data-action="add" data-testid="add-site" disabled></ui-button>
             </header>
             <div id="compact-status"></div>
-            <div class="list-heading"><span id="site-count" data-testid="site-count">0 sites</span>
+            <div class="list-heading">
+              <div class="list-summary"><span id="site-count" data-testid="site-count">0 sites</span>
+                <p id="list-state-limits" class="site-limits ui-list-secondary" data-testid="list-state-limits" hidden>This provider can’t turn sites on or off.</p>
+              </div>
               <ui-button configuration="plain" image="arrow-clockwise" aria-label="Refresh Sites" data-action="reload" data-testid="refresh-sites" hidden></ui-button>
               <ui-button configuration="plain" image="magnifying-glass" aria-label="Search sites" aria-expanded="false" data-action="search" data-testid="search-toggle" disabled></ui-button>
             </div>

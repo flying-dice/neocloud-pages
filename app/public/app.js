@@ -32,16 +32,14 @@ function addresses(site) {
 }
 
 function siteStatus(site) {
-  if (site.enabled === false) return 'Off';
+  if (site.enabled === false) return 'Not served';
   if (site.problem) return site.problem;
   if (state.problem) return 'Last known status';
   return site.served ? addresses(site)[0] ?? 'Serving' : 'Not served yet';
 }
 
-function siteSwitch(site, testId) {
-  return `<ui-switch on-tint-color="var(--track-green)" ${site.enabled !== false ? 'on' : ''} disabled
-    aria-label="${escapeHTML(site.name)}" title="Changing the serving state requires a different provider"
-    data-testid="${testId}"></ui-switch>`;
+function siteState(site) {
+  return site.enabled === false ? 'Off' : 'On';
 }
 
 function visibleSites() {
@@ -53,15 +51,20 @@ function visibleSites() {
 function showRows() {
   const sites = visibleSites();
   byId('site-count').textContent = `${sites.length} ${sites.length === 1 ? 'site' : 'sites'}`;
-  byId('site-list').innerHTML = sites.map(site => `
+  byId('site-list').innerHTML = sites.map(site => {
+    const stateId = `site-state-${site.id}`;
+    return `
     <li class="site-row ${site.id === state.selected ? 'selected' : ''}" data-testid="site-row">
-      <button type="button" tabindex="0" class="site-link" data-action="select" data-id="${escapeHTML(site.id)}"
+      <button type="button" tabindex="0" class="site-link" data-action="select" data-id="${escapeHTML(site.id)}" aria-describedby="${stateId}"
         ${site.id === state.selected ? 'aria-current="true"' : ''} data-testid="open-site">
         <span class="site-glyph ${site.enabled === false ? 'off' : ''}">${glyph('globe')}</span>
         <span class="site-copy"><strong>${escapeHTML(site.name)}</strong><code>${escapeHTML(site.folder)}</code>
         <span class="${site.served && !state.problem ? 'address' : 'muted'}">${escapeHTML(siteStatus(site))}</span></span>
-      </button>${siteSwitch(site, 'site-switch')}
-    </li>`).join('');
+      </button>
+      <span class="site-state ui-list-secondary" id="${stateId}" data-testid="${stateId}"><span class="visually-hidden">Site is </span>${siteState(site)}</span>
+    </li>`;
+  }).join('');
+  byId('list-state-limits').hidden = !sites.length;
   const empty = byId('list-empty');
   empty.hidden = Boolean(sites.length) || state.busy;
   empty.textContent = state.query.trim() ? `No site matches “${state.query.trim()}”` :
@@ -102,9 +105,10 @@ function showDetail() {
       ${!onNode ? '<p class="address-note muted">Loopback addresses open on the NeoCloud node.</p>' : ''}
       ${site.enabled === false ? '<p class="muted">Addresses work once the site is on.</p>' : ''}
       <h3>Folder</h3><div class="group detail-row">${glyph('folder')}<code>${escapeHTML(site.folder)}</code></div>
-      <div class="group detail-row state-row"><span>Site is ${site.enabled === false ? 'off' : 'on'}</span>${siteSwitch(site, 'detail-switch')}</div>
+      <div class="group detail-row state-row"><span>Site state</span>
+        <span class="site-state ui-list-secondary" data-testid="detail-site-state">${siteState(site)}</span></div>
       <ui-button class="tinted" configuration="plain" image="pencil-simple" title="Edit Site" disabled data-testid="edit-site"></ui-button>
-      <p class="site-limits muted">This provider supports adding and removing sites.</p>
+      <p class="site-limits ui-list-secondary" data-testid="detail-state-limits">This provider can add or remove sites. Editing and switching sites on or off are unavailable.</p>
     </div>`;
 }
 

@@ -8,7 +8,6 @@
   --divider: light-dark(#c6c6cc, #494950);
   --accent: light-dark(#145ba8, #82baff);
   --green: light-dark(#1b7047, #91e5b6);
-  --track-green: light-dark(#1b7047, #297b51);
   --danger: light-dark(#9c253f, #ff9da8);
   --warn: light-dark(#85521a, #ffcc93);
   --wash: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -31,22 +30,6 @@ ui-image-view { flex: none; vertical-align: middle; }
 ui-text-field { min-block-size: 44px; padding: 0 10px; }
 ui-search-text-field { min-height: 44px; }
 ui-text-field[data-invalid] { color: var(--danger); }
-ui-switch {
-  --ui-m-switch-width: 60px;
-  --ui-m-switch-height: 28px;
-  --ui-m-switch-thumb-inset: 2px;
-  display: grid;
-  min-block-size: 44px;
-}
-ui-switch::part(track) { border-radius: 999px; inset-block: 8px; }
-ui-switch::part(thumb) {
-  border-radius: 999px;
-  inset-block: 10px;
-  width: 35px !important;
-  inset-inline-start: 2px !important;
-}
-ui-switch[on]::part(thumb) { inset-inline-start: calc(100% - 37px) !important; }
-ui-switch[disabled] { opacity: 1; }
 .pages {
   --ui-workspace-list-width: clamp(180px, 20.4vw, 240px);
   --ui-workspace-medium-list-width: 0px;
@@ -102,7 +85,8 @@ ui-switch[disabled] { opacity: 1; }
 .sites .section-bar { padding: 24px 0 15px; }
 .sites .section-bar h1 { font-size: 34px; line-height: 1.1; letter-spacing: -.025em; }
 .list-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); min-height: 48px; margin: 0 0 3px; }
-.list-heading > span { flex: 1; }
+.list-summary { flex: 1; }
+.list-summary .site-limits { margin-top: 2px; }
 #site-search { margin: 0 0 9px; }
 .group, .site-list { border-radius: 17px; background: var(--paper); }
 .site-row { display: flex; align-items: center; gap: 6px; min-height: 74px; padding-inline-end: 10px; border-radius: 13px; }
@@ -113,6 +97,7 @@ ui-switch[disabled] { opacity: 1; }
 .site-copy > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .site-copy strong { font-size: 16px; }
 .site-copy span, .site-copy code { font-size: 13px; }
+.site-state { flex: none; min-inline-size: 60px; text-align: center; font-size: 13px; }
 .site-copy code, .muted { color: var(--muted); }
 .address, a { color: var(--accent); }
 .site-glyph { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: var(--accent); background: color-mix(in srgb, currentColor 13%, transparent); }
