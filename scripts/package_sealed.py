@@ -10,14 +10,13 @@ import subprocess
 import tarfile
 import tempfile
 
-from package_release import VERSION_TAG
+from package_release import VERSION_TAG, bundle_files
 
 SOURCE = Path(__file__).resolve().parents[1] / "app"
 HYPER_ASSET = "neoc-hyper-0.1.0-x86_64-unknown-linux-gnu.tar.gz"
 HYPER_SHA256 = "1bb54da5e7732fcd7923b17d533c26acd584360c941a377031ef414850f6811d"
 NATIVE = "native/hyper.so"
 TARGET = "linux_x64"
-ASSETS = ("index.html", "style.css", "app.js", "uikit.js", "uikit-notices.txt")
 
 
 def hyper_library(release: Path) -> bytes:
@@ -44,16 +43,20 @@ def build(tag: str, output: Path, neoc: str, release: Path) -> Path:
     library = hyper_library(release)
     digest = hashlib.sha256(library).hexdigest()
     archive_name = f"pages-{version}-{TARGET}.app.ntar"
+    public_assets = {name: path for name, path in bundle_files(SOURCE) if name.startswith("public/")}
+    if "public/index.html" not in public_assets:
+        raise ValueError("The Pages workspace needs public/index.html.")
     with tempfile.TemporaryDirectory(prefix="pages-release-") as scratch:
         root = Path(scratch)
         project = root / "pages"
         (project / "native").mkdir(parents=True)
-        (project / "public").mkdir()
         (project / NATIVE).write_bytes(library)
         for filename in ("main.luau", ".luaurc"):
             shutil.copyfile(SOURCE / filename, project / filename)
-        for filename in ASSETS:
-            shutil.copyfile(SOURCE / "public" / filename, project / "public" / filename)
+        for name, source in public_assets.items():
+            target = project / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
         manifest = json.loads((SOURCE / "neocloud.json").read_text(encoding="utf-8"))
         source_version = manifest["version"]
         manifest["version"] = version
@@ -69,7 +72,7 @@ def build(tag: str, output: Path, neoc: str, release: Path) -> Path:
             "--sha256", f"{TARGET}:{NATIVE}={digest}",
         ], check=True)
         with tarfile.open(root / archive_name, "r:*") as archive:
-            required = {NATIVE, "main.luau", "neocloud.json", *(f"public/{name}" for name in ASSETS)}
+            required = {NATIVE, "main.luau", "neocloud.json", *public_assets}
             if missing := required.difference(archive.getnames()):
                 raise ValueError(f"The sealed Pages archive is missing {', '.join(sorted(missing))}.")
             for name in sorted(required):

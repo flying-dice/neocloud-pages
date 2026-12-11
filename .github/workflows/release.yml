@@ -25,12 +25,13 @@ jobs:
           npm ci --ignore-scripts
           npm run build
           node --check app/public/app.js
-          git diff --exit-code -- app/public/uikit.js app/public/uikit-notices.txt
+          git diff --exit-code -- app/public/uikit.js app/public/uikit.css app/public/uikit-notices.txt
       - name: Check the requirements vault and packager
         run: |
           python3 scripts/check_requirements.py requirements
           python3 -m unittest discover -s tests
       - name: Build and verify the sealed app
+        shell: bash
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-ci' }}
         run: |
@@ -40,7 +41,10 @@ jobs:
           chmod +x neoc
           hyper=neoc-hyper-0.1.0-x86_64-unknown-linux-gnu.tar.gz
           curl --retry 3 -fsSL "https://github.com/flying-dice/neoc-vnd-hyper/releases/download/v0.1.0/$hyper" -o "$hyper"
-          python3 "$GITHUB_WORKSPACE/scripts/package_sealed.py" "$TAG" "$RUNNER_TEMP/pages-release" --neoc "$RUNNER_TEMP/neoc" --hyper "$hyper"
+          archive="$(python3 "$GITHUB_WORKSPACE/scripts/package_sealed.py" "$TAG" "$RUNNER_TEMP/pages-release" --neoc "$RUNNER_TEMP/neoc" --hyper "$hyper" | tail -n 1)"
+          while IFS= read -r -d '' asset; do
+            tar -xOf "$archive" "${asset#app/}" | cmp -- - "$GITHUB_WORKSPACE/$asset"
+          done < <(git -C "$GITHUB_WORKSPACE" ls-files -z -- app/public)
       - uses: actions/upload-artifact@v7
         with:
           name: pages-sealed-linux-x64
