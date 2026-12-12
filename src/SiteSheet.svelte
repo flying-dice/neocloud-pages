@@ -39,11 +39,13 @@
 <dialog class="ui-sheet ui-sheet--form grouped-sheet" id="editor" aria-labelledby="editor-title" data-testid="site-editor"
   oncancel={event => { event.preventDefault(); cancelSheet(); }} onclose={sheetClosed}>
   <form class="ui-sheet-form sheet-form" novalidate onsubmit={event => { event.preventDefault(); void saveSheet(); }}>
-    <header class="ui-title-bar sheet-bar">
+    <header class="ui-title-bar ui-title-bar--centered ui-sheet-header">
       <button class="ui-toolbar-back" type="button" disabled={app.busy} data-testid="cancel-site" onclick={cancelSheet}>Cancel</button>
-      <h2 id="editor-title" class="ui-title-bar-title ui-title-bar-title--inline bar-title">{sheet.editing === null ? 'Add Site' : 'Edit Site'}</h2>
-      <button class="ui-toolbar-back" type="submit" disabled={!sheetReady()} data-testid="save-site">
-        <strong>{sheet.editing === null ? 'Add' : 'Save'}</strong></button>
+      <h2 id="editor-title" class="ui-title-bar-title">{sheet.editing === null ? 'Add Site' : 'Edit Site'}</h2>
+      <div class="ui-title-bar-actions">
+        <button class="ui-toolbar-back" type="submit" disabled={!sheetReady()} data-testid="save-site">
+          <strong>{sheet.editing === null ? 'Add' : 'Save'}</strong></button>
+      </div>
     </header>
     <section class="ui-section">
       <ul class="ui-list ui-list--inset-grouped">

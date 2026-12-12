@@ -300,9 +300,18 @@ export function start() {
     if (app.primaryOpen) setPrimaryOpen(false, true);
   };
   document.addEventListener('keydown', escape);
+  // Routine refresh happens without a control (story 002; the card draws no Refresh): the list is read again whenever
+  // the window comes back into view or focus. A failed refresh keeps the sites and offers Try Again (story 015).
+  const refresh = () => {
+    if (document.visibilityState === 'visible' && app.loaded && !app.busy && app.switching === null) void reload();
+  };
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', refresh);
   void reload();
   return () => {
     stopObserving();
     document.removeEventListener('keydown', escape);
+    window.removeEventListener('focus', refresh);
+    document.removeEventListener('visibilitychange', refresh);
   };
 }

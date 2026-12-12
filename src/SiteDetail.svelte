@@ -40,7 +40,7 @@
         {@const options = siteAddresses(site)}
         <header class="hero">
           <IconTile tone={isOn(site) ? undefined : 'gray'} symbol="globe" size={22} />
-          <div class="ui-list-content">
+          <div class="hero-text">
             <h3 id="detail-title" class="hero-title" tabindex="-1">{site.name}</h3>
             <span class="ui-pill" data-tone={state.tone}>
               <ui-image-view image={state.symbol} point-size="12" tint-color="currentColor" aria-hidden="true"></ui-image-view>{state.label}
@@ -80,7 +80,7 @@
           </ul>
         </section>
 
-        <ul class="ui-list ui-list--inset-grouped" aria-label="Site state">
+        <ul class="ui-list ui-list--inset-grouped site-state" aria-label="Site state">
           <li class="ui-list-row">
             {#if caps.has('switch')}
               <span class="ui-list-content">Site is on</span>
@@ -95,7 +95,7 @@
         </ul>
         {#if app.actionError}<p class="ui-section-footer ui-section-footer--error" role="alert" data-testid="action-error">{app.actionError}</p>{/if}
 
-        <div class="ui-action-bar">
+        <div class="ui-action-bar site-actions">
           <button class="ui-action-button" type="button" disabled={!caps.has('edit') || locked} data-testid="edit-site"
             onclick={event => openSheet(event.currentTarget, site)}>
             <ui-image-view image="pencil" point-size="15" tint-color="currentColor" aria-hidden="true"></ui-image-view>

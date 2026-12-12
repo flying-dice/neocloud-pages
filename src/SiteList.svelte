@@ -15,29 +15,30 @@
 </script>
 
 <section id="list" class="ui-workspace-list ui-workspace-pane" class:ui-workspace-list--plain={!app.compact && app.section === 'sites'}
-  aria-labelledby={app.section + '-title'} data-testid="list-pane" inert={app.primaryOpen}>
+  aria-labelledby={app.section + '-title'} aria-busy={!app.loaded || app.busy} data-testid="list-pane" inert={app.primaryOpen}>
   {#if !app.wide}
     <!-- The phone card's bar: the sidebar and Add Site as round buttons around the window's name -->
-    <header class="ui-title-bar">
+    <header class="ui-title-bar ui-title-bar--centered">
       <button id="sidebar-toggle" class="ui-toolbar-icon ui-toolbar-icon--glass" type="button" aria-label="Open sidebar"
         aria-controls="sidebar" aria-expanded={app.primaryOpen} data-testid="sidebar-toggle" onclick={() => setPrimaryOpen(true, true)}>
         <ui-image-view image="sidebar.left" point-size="19" aria-hidden="true"></ui-image-view>
       </button>
       {#if app.section === 'sites'}
-        <h2 class="ui-title-bar-title ui-title-bar-title--inline bar-title">{titles.sites}</h2>
-        <button class="ui-toolbar-icon ui-toolbar-icon--glass" type="button" aria-label="Add Site" data-testid="compact-add-site"
-          disabled={!canAdd} onclick={event => openSheet(event.currentTarget)}>
-          <ui-image-view image="plus" point-size="19" aria-hidden="true"></ui-image-view>
-        </button>
+        <h2 class="ui-title-bar-title">{titles.sites}</h2>
+        <div class="ui-title-bar-actions">
+          <button class="ui-toolbar-icon ui-toolbar-icon--glass" type="button" aria-label="Add Site" data-testid="compact-add-site"
+            disabled={!canAdd} onclick={event => openSheet(event.currentTarget)}>
+            <ui-image-view image="plus" point-size="19" aria-hidden="true"></ui-image-view>
+          </button>
+        </div>
       {:else}
-        <h1 id={app.section + '-title'} class="ui-title-bar-title ui-title-bar-title--inline bar-title" tabindex="-1">{titles[app.section]}</h1>
-        <span class="ui-toolbar-icon" aria-hidden="true"></span>
+        <h1 id={app.section + '-title'} class="ui-title-bar-title" tabindex="-1">{titles[app.section]}</h1>
       {/if}
     </header>
   {/if}
 
   {#if app.section === 'sites'}
-    <header class="ui-title-bar">
+    <header class="ui-title-bar" class:large-title={!app.wide}>
       <h1 id="sites-title" class="ui-title-bar-title" class:ui-title-bar-title--inline={app.wide} tabindex="-1">Sites</h1>
       {#if app.wide}
         <ui-button class="ui-toolbar-icon" configuration="plain" image="plus" aria-label="Add Site" data-testid="add-site"
@@ -46,12 +47,8 @@
     </header>
     <div class="ui-workspace-scroll sites">
       {#if statusPlace() === 'list'}<StatusCard />{/if}
-      <div class="count">
+      <div class="count" class:count--subtitle={app.wide}>
         <span id="site-count" class="ui-list-secondary" data-testid="site-count">{plural(rows.length, 'site')}</span>
-        {#if app.loaded && !app.problem}
-          <ui-button class="ui-toolbar-icon" configuration="plain" image="arrow.clockwise" tint-color="var(--ui-list-secondary)"
-            aria-label="Refresh Sites" disabled={app.busy} data-testid="refresh-sites" onprimaryActionTriggered={() => reload()}></ui-button>
-        {/if}
         <ui-button class="ui-toolbar-icon" configuration="plain" image="magnifyingglass" tint-color="var(--ui-list-secondary)"
           aria-label="Search sites" aria-expanded={app.searching} disabled={!app.sites.length} data-testid="search-toggle"
           onprimaryActionTriggered={toggleSearch}></ui-button>

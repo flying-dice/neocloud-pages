@@ -45,7 +45,7 @@ class PagesBrowser(unittest.TestCase):
         self.page.goto(destination)
         expect(self.page).to_have_url(re.compile(rf"^{re.escape(self.url)}/?$"))
         if self.fixture.provider == "reachable" and not self.fixture.health_error:
-            expect(self.target("refresh-sites")).to_be_visible()
+            expect(self.target("list-pane")).to_have_attribute("aria-busy", "false")
 
     def input(self, test_id, scope=None):
         host = self.target(test_id, scope)
@@ -100,6 +100,16 @@ class PagesBrowser(unittest.TestCase):
                              self.page.viewport_size["width"])
         viewport = self.page.locator('meta[name="viewport"]').get_attribute("content") or ""
         self.assertNotRegex(viewport, r"user-scalable\s*=\s*no|maximum-scale\s*=\s*1\b")
+
+    def assert_hit_area(self, control):
+        """A control drawn under 44 pt answers presses across 44 pt, centred on it."""
+        box = control.bounding_box()
+        self.assertIsNotNone(box)
+        x, middle = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        for y in (middle - 21, middle + 21):
+            self.assertTrue(control.evaluate(
+                "(element, [x, y]) => element.contains(document.elementFromPoint(x, y)) || document.elementFromPoint(x, y) === element",
+                [x, y]), f"no hit at {y} for {box}")
 
     def assert_target_size(self, control):
         box = control.bounding_box()
@@ -275,6 +285,12 @@ class PagesBrowser(unittest.TestCase):
                         "href", f"http://{address}/")
                 expect(self.target("detail-switch")).to_have_attribute("aria-checked", "true")
                 expect(self.target("edit-site")).to_be_enabled()
+                expect(self.page.get_by_test_id("refresh-sites")).to_have_count(0)
+                # The card's 63 x 28 switch and 34 pt Edit Site capsule, each a 44 pt target (Kit fleet-base).
+                for test_id in ("detail-switch", "edit-site") + (("site-switch-1",) if width >= 700 else ()):
+                    self.assert_hit_area(self.target(test_id))
+                switch = self.target("detail-switch").bounding_box()
+                self.assertEqual((round(switch["width"]), round(switch["height"])), (63, 28))
                 expect(self.target("detail-state-limits")).to_have_count(0)
                 self.no_overflow()
                 if width < 700:
@@ -389,7 +405,9 @@ class PagesBrowser(unittest.TestCase):
         self.open()
         expect(self.row("Handbook")).to_be_visible()
         self.fixture.list_error = "The provider stopped answering."
-        self.target("refresh-sites").tap()
+        # The card draws no Refresh: the list is read again when the window comes back into focus (story 002).
+        expect(self.page.get_by_test_id("refresh-sites")).to_have_count(0)
+        self.page.evaluate("window.dispatchEvent(new Event('focus'))")
         expect(self.page.get_by_text("The provider stopped answering.")).to_be_visible()
         expect(self.row("Handbook")).to_be_visible()
         retry = self.page.get_by_role("button", name="Try Again", exact=True)
