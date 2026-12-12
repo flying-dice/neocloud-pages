@@ -1,6 +1,5 @@
 <script>
   import { UIMenu, UIMenuAction } from '../node_modules/uikit-lit/dist/foundation/menu.js';
-  import IconTile from './IconTile.svelte';
   import Notice from './Notice.svelte';
   import StatusCard from './StatusCard.svelte';
   import { app, askToRemove, offered, onLoopbackOnly, openSheet, selectedSite, setOn, showList, siteAddresses, statusPlace } from './pages.svelte.js';
@@ -22,7 +21,7 @@
       <ui-image-view image="chevron.backward" point-size="17" symbol-weight="semibold" aria-hidden="true"></ui-image-view>
       <span>Sites</span>
     </button>
-    <header class="ui-title-bar bar">
+    <header class="ui-title-bar ui-workspace-pane-header">
       <h2 id="detail-heading" class="ui-title-bar-title ui-title-bar-title--inline">Site</h2>
       {#if site}
         <ui-button class="ui-toolbar-icon" class:ui-toolbar-icon--glass={app.compact} configuration="plain"
@@ -30,7 +29,7 @@
           disabled={locked} data-testid="site-actions"></ui-button>
       {/if}
     </header>
-    <div class="ui-workspace-scroll detail">
+    <div class="ui-workspace-scroll ui-detail-stack">
       {#if statusPlace() === 'detail'}<StatusCard /><Notice />{/if}
       {#if !site}
         <ui-content-unavailable-view layout="compact" heading-level="3" image="globe" text="No Site Selected"
@@ -39,7 +38,7 @@
         {@const state = look(site, app.problem)}
         {@const options = siteAddresses(site)}
         <header class="hero">
-          <IconTile tone={isOn(site) ? undefined : 'gray'} symbol="globe" size={22} />
+          <ui-icon-tile image="globe" point-size="22" data-tone={isOn(site) ? undefined : 'gray'}></ui-icon-tile>
           <div class="hero-text">
             <h3 id="detail-title" class="hero-title" tabindex="-1">{site.name}</h3>
             <span class="ui-pill" data-tone={state.tone}>

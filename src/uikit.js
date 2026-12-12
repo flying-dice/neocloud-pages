@@ -13,6 +13,7 @@ import '../node_modules/uikit-lit/dist/components/atoms/search-text-field.js';
 import '../node_modules/uikit-lit/dist/components/atoms/activity-indicator-view.js';
 import '../node_modules/uikit-lit/dist/components/molecules/content-unavailable-view.js';
 import '../node_modules/uikit-lit/dist/components/organisms/menu.js';
+import '../node_modules/uikit-lit/dist/components/atoms/icon-tile.js';
 import { UIImage } from '../node_modules/uikit-lit/dist/foundation/image.js';
 
 // SF Symbols the approved card uses that the kit's open set does not bundle.

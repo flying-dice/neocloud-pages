@@ -52,7 +52,7 @@
         {#each fields as [key, label, placeholder, extra] (key)}
           <li class="ui-list-row ui-list-row--value">
             <span class="ui-list-key" id={key + '-label'}>{label}</span>
-            <ui-text-field bind:this={controls[key]} class="field" text={sheet.values[key]} {placeholder} accessibility-label={label}
+            <ui-text-field bind:this={controls[key]} text={sheet.values[key]} {placeholder} accessibility-label={label}
               textColor={issue?.[0] === key ? red : null} autocorrection-type="no" spell-checking-type="no" {...extra}
               disabled={app.busy} data-testid={'field-' + key} oneditingChanged={event => edit(key, event.detail.text)}></ui-text-field>
           </li>

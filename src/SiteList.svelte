@@ -1,5 +1,4 @@
 <script>
-  import IconTile from './IconTile.svelte';
   import Notice from './Notice.svelte';
   import StatusCard from './StatusCard.svelte';
   import Info from './Info.svelte';
@@ -45,22 +44,24 @@
           disabled={!canAdd} onprimaryActionTriggered={event => openSheet(event.currentTarget)}></ui-button>
       {/if}
     </header>
-    <div class="ui-workspace-scroll sites">
+    <div class="ui-workspace-scroll ui-list-stack sites">
       {#if statusPlace() === 'list'}<StatusCard />{/if}
-      <div class="count" class:count--subtitle={app.wide}>
-        <span id="site-count" class="ui-list-secondary" data-testid="site-count">{plural(rows.length, 'site')}</span>
-        <ui-button class="ui-toolbar-icon" configuration="plain" image="magnifyingglass" tint-color="var(--ui-list-secondary)"
-          aria-label="Search sites" aria-expanded={app.searching} disabled={!app.sites.length} data-testid="search-toggle"
-          onprimaryActionTriggered={toggleSearch}></ui-button>
+      <div class="ui-list-header">
+        <div class="ui-list-header-summary count" class:count--subtitle={app.wide}>
+          <span id="site-count" class="ui-list-secondary" data-testid="site-count">{plural(rows.length, 'site')}</span>
+          <ui-button class="ui-toolbar-icon" configuration="plain" image="magnifyingglass" tint-color="var(--ui-list-secondary)"
+            aria-label="Search sites" aria-expanded={app.searching} disabled={!app.sites.length} data-testid="search-toggle"
+            onprimaryActionTriggered={toggleSearch}></ui-button>
+        </div>
+        {#if rows.length && !caps.has('switch')}
+          <p id="list-state-limits" class="ui-section-footer" data-testid="list-state-limits">This provider can’t turn sites on or off.</p>
+        {/if}
+        {#if app.searching}
+          <ui-search-text-field appearance="grouped" placeholder="Search Sites" accessibility-label="Search Sites"
+            clear-button-mode="whileEditing" text={app.query} data-testid="site-search"
+            oneditingChanged={event => search(event.detail.text)}></ui-search-text-field>
+        {/if}
       </div>
-      {#if rows.length && !caps.has('switch')}
-        <p id="list-state-limits" class="ui-section-footer" data-testid="list-state-limits">This provider can’t turn sites on or off.</p>
-      {/if}
-      {#if app.searching}
-        <ui-search-text-field class="search" appearance="grouped" placeholder="Search Sites" accessibility-label="Search Sites"
-          clear-button-mode="whileEditing" text={app.query} data-testid="site-search"
-          oneditingChanged={event => search(event.detail.text)}></ui-search-text-field>
-      {/if}
       {#if statusPlace() !== 'detail'}<Notice />{/if}
 
       {#if rows.length}
@@ -73,7 +74,7 @@
                 <button id={'row-' + site.id} class="ui-list-row ui-list-row--media" type="button"
                   aria-current={!app.compact && site.id === app.selected} aria-describedby={'site-state-' + site.id}
                   data-testid="open-site" onclick={() => choose(site.id)}>
-                  <IconTile tone={isOn(site) ? undefined : 'gray'} symbol="globe" />
+                  <ui-icon-tile image="globe" data-tone={isOn(site) ? undefined : 'gray'}></ui-icon-tile>
                   <span class="ui-list-content">
                     <span class="ui-list-title">{site.name}</span>
                     <span class="ui-list-footnote ui-list-secondary ui-list-value--mono"><span>{site.folder}</span></span>
@@ -119,7 +120,7 @@
         <h1 id={app.section + '-title'} class="ui-title-bar-title ui-title-bar-title--inline" tabindex="-1">{titles[app.section]}</h1>
       </header>
     {/if}
-    <div class="ui-workspace-scroll info">
+    <div class="ui-workspace-scroll ui-list-stack info">
       {#if statusPlace() === 'list'}<StatusCard />{/if}
       <Notice />
       <Info />

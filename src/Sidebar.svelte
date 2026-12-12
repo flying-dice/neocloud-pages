@@ -17,7 +17,7 @@
     </button>
     <h2 id="sidebar-title" class="ui-title-bar-title ui-title-bar-title--inline" tabindex="-1" data-testid="pages-sidebar-title">Pages</h2>
   </header>
-  <nav class="ui-workspace-scroll places" aria-label="Sections">
+  <nav class="ui-workspace-scroll ui-sidebar-content" aria-label="Sections">
     <ul class="ui-list ui-list--spaced">
       {#each sections as section (section.key)}
         <li>
