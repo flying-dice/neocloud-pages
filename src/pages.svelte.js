@@ -64,19 +64,28 @@ async function request(path, options = {}) {
   return payload;
 }
 
-/** Read health and the site list. A failed refresh keeps the last known sites (story 015, decision 012). */
-export async function reload({ checkHealth = true } = {}) {
-  app.busy = true;
+let readings = 0;
+
+/** Read health and the site list. A failed refresh keeps the last known sites (story 015, decision 012).
+    A quiet read (the routine refresh when the window comes back) leaves every control enabled and in the Tab order:
+    it is dropped if an action or another read starts before it answers, and that one's read reconciles instead. */
+export async function reload({ checkHealth = true, quiet = false } = {}) {
+  const reading = ++readings;
+  const current = () => reading === readings && (!quiet || (!app.busy && app.switching === null));
+  if (!quiet) app.busy = true;
   try {
+    let provider = app.provider;
     if (checkHealth) {
       const health = await request('health');
-      app.provider = health.provider ?? 'not-configured';
+      provider = health.provider ?? 'not-configured';
     }
+    const result = provider === 'reachable' ? await request('sites') : null;
+    if (!current()) return;
+    app.provider = provider;
     app.loadFailure = false;
     if (app.provider !== 'reachable') {
       app.problem = providerProblems[app.provider] ?? providerProblems.error;
     } else {
-      const result = await request('sites');
       if (!Array.isArray(result.sites) || !result.server) throw new Error('Pages received an unreadable site list.');
       app.problem = result.server.problem ?? '';
       if (!result.sites.every(readable)) throw new Error('Pages received an unreadable site.');
@@ -90,10 +99,11 @@ export async function reload({ checkHealth = true } = {}) {
       app.loaded = true;
     }
   } catch (error) {
+    if (!current()) return;
     app.loadFailure = true;
     app.problem = error.message || 'The node did not answer.';
   } finally {
-    app.busy = false;
+    if (!quiet && reading === readings) app.busy = false;
   }
 }
 
@@ -300,10 +310,11 @@ export function start() {
     if (app.primaryOpen) setPrimaryOpen(false, true);
   };
   document.addEventListener('keydown', escape);
-  // Routine refresh happens without a control (story 002; the card draws no Refresh): the list is read again whenever
-  // the window comes back into view or focus. A failed refresh keeps the sites and offers Try Again (story 015).
+  // Routine refresh happens without a control (story 002; the card draws no Refresh): the list is read again, quietly,
+  // whenever the window comes back into view or focus, so Tab moving out of the page and back passes no disabled control.
+  // A failed refresh keeps the sites and offers Try Again (story 015).
   const refresh = () => {
-    if (document.visibilityState === 'visible' && app.loaded && !app.busy && app.switching === null) void reload();
+    if (document.visibilityState === 'visible' && app.loaded && !app.busy && app.switching === null) void reload({ quiet: true });
   };
   window.addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', refresh);

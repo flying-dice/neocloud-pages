@@ -6,6 +6,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
 from threading import Thread
+import time
 from urllib.parse import urlsplit
 
 MOUNT = "/apps/pages"
@@ -90,6 +91,7 @@ class Pages:
         self.provider = "reachable"
         self.health_error = None
         self.list_error = None
+        self.read_delay = 0
         self.publish_error = None
         self.remove_error = None
         self.requests = []
@@ -125,6 +127,7 @@ class Pages:
         if not workspace and authorization != f"Bearer {ACCESS_CODE}":
             return 401, {"error": "Enter the application access code."}
         if method == "GET" and path == "/api/sites":
+            time.sleep(self.read_delay)
             if self.list_error:
                 return 200, {"sites": [], "server": dict(state="absent", problem=self.list_error)}
             sites = sorted(self.sites.values(), key=lambda row: row["name"].lower())

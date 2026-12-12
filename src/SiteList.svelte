@@ -40,8 +40,15 @@
     <header class="ui-title-bar" class:large-title={!app.wide}>
       <h1 id="sites-title" class="ui-title-bar-title" class:ui-title-bar-title--inline={app.wide} tabindex="-1">Sites</h1>
       {#if app.wide}
-        <ui-button class="ui-toolbar-icon" configuration="plain" image="plus" aria-label="Add Site" data-testid="add-site"
-          disabled={!canAdd} onprimaryActionTriggered={event => openSheet(event.currentTarget)}></ui-button>
+        <!-- Search stays beside the sidebar though the iPad card draws none (story 014; ruling of 13 December 2026), in the
+             bar before Add Site so the two 44 pt targets sit side by side -->
+        <div class="ui-title-bar-actions">
+          <ui-button class="ui-toolbar-icon" configuration="plain" image="magnifyingglass" tint-color="var(--ui-list-secondary)"
+            aria-label="Search sites" aria-expanded={app.searching} disabled={!app.sites.length} data-testid="search-toggle"
+            onprimaryActionTriggered={toggleSearch}></ui-button>
+          <ui-button class="ui-toolbar-icon" configuration="plain" image="plus" aria-label="Add Site" data-testid="add-site"
+            disabled={!canAdd} onprimaryActionTriggered={event => openSheet(event.currentTarget)}></ui-button>
+        </div>
       {/if}
     </header>
     <div class="ui-workspace-scroll ui-list-stack sites">
@@ -49,9 +56,11 @@
       <div class="ui-list-header">
         <div class="ui-list-header-summary count" class:count--subtitle={app.wide}>
           <span id="site-count" class="ui-list-secondary" data-testid="site-count">{plural(rows.length, 'site')}</span>
-          <ui-button class="ui-toolbar-icon" configuration="plain" image="magnifyingglass" tint-color="var(--ui-list-secondary)"
-            aria-label="Search sites" aria-expanded={app.searching} disabled={!app.sites.length} data-testid="search-toggle"
-            onprimaryActionTriggered={toggleSearch}></ui-button>
+          {#if !app.wide}
+            <ui-button class="ui-toolbar-icon" configuration="plain" image="magnifyingglass" tint-color="var(--ui-list-secondary)"
+              aria-label="Search sites" aria-expanded={app.searching} disabled={!app.sites.length} data-testid="search-toggle"
+              onprimaryActionTriggered={toggleSearch}></ui-button>
+          {/if}
         </div>
         {#if rows.length && !caps.has('switch')}
           <p id="list-state-limits" class="ui-section-footer" data-testid="list-state-limits">This provider can’t turn sites on or off.</p>
@@ -70,7 +79,7 @@
           <ul id="site-list" class="ui-list ui-list--plain" aria-label="Sites" data-testid="site-list">
             {#each rows as site (site.id)}
               {@const line = siteLine(site, app.server, app.problem)}
-              <li class="site" data-testid="site-row">
+              <li class="ui-list-trailing" data-testid="site-row">
                 <button id={'row-' + site.id} class="ui-list-row ui-list-row--media" type="button"
                   aria-current={!app.compact && site.id === app.selected} aria-describedby={'site-state-' + site.id}
                   data-testid="open-site" onclick={() => choose(site.id)}>
@@ -78,17 +87,16 @@
                   <span class="ui-list-content">
                     <span class="ui-list-title">{site.name}</span>
                     <span class="ui-list-footnote ui-list-secondary ui-list-value--mono"><span>{site.folder}</span></span>
-                    <span class="ui-list-footnote" class:ui-list-secondary={!isServed(site, app.problem)}
-                      class:address={isServed(site, app.problem)}><span>{line}</span></span>
+                    <span class="ui-list-footnote ui-list-secondary" class:address={isServed(site, app.problem)}><span>{line}</span></span>
                   </span>
                 </button>
                 {#if caps.has('switch')}
                   <span id={'site-state-' + site.id} class="ui-visually-hidden">Site is {isOn(site) ? 'On' : 'Off'}</span>
-                  <ui-switch class="trailing" isOn={isOn(site)} {@attach green} aria-label={'Serve ' + site.name}
+                  <ui-switch class="ui-list-trailing-control" isOn={isOn(site)} {@attach green} aria-label={'Serve ' + site.name}
                       disabled={app.busy || app.switching !== null || Boolean(app.problem)} data-testid={'site-switch-' + site.id}
                       onvalueChanged={event => setOn(site, event.detail.isOn, event.currentTarget)}></ui-switch>
                 {:else}
-                  <span id={'site-state-' + site.id} class="trailing ui-list-secondary" data-testid={'site-state-' + site.id}>
+                  <span id={'site-state-' + site.id} class="ui-list-trailing-control ui-list-secondary" data-testid={'site-state-' + site.id}>
                     <span class="ui-visually-hidden">{'Site is '}</span>{isOn(site) ? 'On' : 'Off'}</span>
                 {/if}
               </li>

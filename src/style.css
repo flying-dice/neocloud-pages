@@ -1,44 +1,44 @@
 /* What the approved Pages card has of its own (neocloud-apps/design/2026-12-03-migration-review/06-pages.png).
    The accent is the window's tint-color (App.svelte); everything else is the kit's. */
 
-/* The card's dividers: about 210 and 530 at 1032 wide, 320 for the list beside the overlay sidebar;
-   the phone's named Back button 8 in, under the list's round buttons. */
+/* The card's dividers at 210 and 530 of its 1032 window, scaling with the window (the 13 December ruling), 320 for the
+   list beside the overlay sidebar; the phone's named Back button 8 in, under the list's round buttons. */
 .ui-workspace {
-  --ui-workspace-primary-width: clamp(196px, 20.35vw, 280px);
-  --ui-workspace-list-width: clamp(280px, 31vw, 340px);
+  --ui-workspace-primary-width: calc(100vw * 210 / 1032);
+  --ui-workspace-list-width: calc(100vw * 320 / 1032);
   --ui-workspace-medium-list-width: 320px;
   --ui-workspace-detail-back-inset: 8px;
 }
 
-/* Sidebar: the server status at its foot */
+/* Sidebar: its rows' washes 10 under the title and 47 apart; the server status at its foot */
+.sections { --ui-sidebar-padding: 10px 12px 12px; --ui-list-spaced-gap: 3px; }
 .foot { padding: 12px; }
 
-/* List: status, count, search and rows 16 in and 8 apart (the Kit's list stack and header); search at the count's end.
+/* List: status, count, search and rows 16 in and 8 apart (the Kit's list stack and header); on the phone search at the count's end.
    The phone card's large title sits 12 lower, the status card under it, the count 6 closer to the status.
-   Beside the sidebar the count is the bar's subtitle, straight under "Sites" (search's 44 pt target overhanging it),
-   and the rows start 22 below it. */
+   Beside the sidebar the count is the bar's subtitle, straight under "Sites", and the rows start 22 below it. */
 .large-title { --ui-title-bar-height: 76px; }
 .sites { --ui-list-header-padding: 0; }
 .info { --ui-list-stack-gap: 16px; }
 .count { display: flex; align-items: center; gap: 4px; min-height: 44px; margin-block-start: -6px; }
 .count > span { flex: 1; }
 .count--subtitle { min-height: 0; margin-block: 0 14px; }
-.count--subtitle > ui-button { margin-block: -12px; }
 
-/* A site row: 34 pt globe tiles, rows 77 apart; the switch (or its state) at the trailing edge, centred, outside the
-   row's button (5 in beside the sidebar, 10 on the phone's island); a served site's address in the accent */
-#site-list { --ui-icon-tile-size: 34px; --ui-list-media-row-padding: 9px 10px 8px; --ui-list-inset-grouped-row-padding: 9px 16px 8px; }
-.site { position: relative; }
-.site > .ui-list-row { padding-inline-end: 79px; }
-.trailing { position: absolute; inset-inline-end: 10px; top: 50%; translate: 0 -50%; }
-.ui-workspace-list--plain .site > .ui-list-row { padding-inline-end: 72px; }
-.ui-workspace-list--plain .trailing { inset-inline-end: 5px; }
-.address { color: var(--ui-tint); }
+/* A site row: 34 pt globe tiles, rows 77 apart; the switch (or its state) the row's trailing control, 10 in and 6 after
+   the text on the phone's island, 5 in and 4 after it beside the sidebar */
+#site-list {
+  --ui-icon-tile-size: 34px; --ui-list-media-row-padding: 9px 10px 8px; --ui-list-inset-grouped-row-padding: 9px 16px 8px;
+  --ui-list-trailing-inset: 10px; --ui-list-trailing-gap: 6px;
+}
+.ui-workspace-list--plain #site-list { --ui-list-trailing-inset: 5px; --ui-list-trailing-gap: 4px; }
+/* A served site's addresses (its row's line and the detail's links) in the accent, on the open row too. */
+.address { --ui-list-secondary: var(--ui-tint); --ui-list-selection-secondary: var(--ui-tint); }
 
-/* Detail: the Kit's pane-header rule under the Site bar beside the list; the 48 pt tile with the Large Title name and its pill 8 under it;
-   groups 19 apart, 20 in, under Headline section titles; the switch and Edit Site set further apart, as on the card */
+/* Detail: the Kit's pane-header rule under the Site bar beside the list; the 48 pt tile beside the Large Title name and
+   its pill 8 under it; groups 19 apart, 20 in, under Headline section titles; the switch and Edit Site set further apart,
+   as on the card */
 .ui-workspace-detail {
-  --ui-detail-stack-gap: 19px; --ui-detail-stack-padding: 26px 20px 24px;
+  --ui-detail-inset: 20px; --ui-detail-stack-gap: 19px; --ui-detail-stack-padding-top: 26px;
   --ui-section-header-font-size: 17px; --ui-section-header-line-height: 28px;
 }
 /* From 700 under the Kit's 56 pt bars (titles centred 30.5 down, the Site bar's rule at 56 as on the card): the list keeps
@@ -46,14 +46,15 @@
    site starts 22 under its bar */
 @media (width >= 700px) {
   .ui-workspace-list { --ui-title-bar-height: 52px; }
-  .ui-workspace-detail { --ui-detail-stack-padding: 22px 20px 24px; }
+  .ui-workspace-detail { --ui-detail-stack-padding-top: 22px; }
 }
-.hero-text { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; min-width: 0; }
+.hero-text { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; }
 .site-state { margin-block-start: 5px; }
 .site-actions { margin-block-start: 3px; }
-.hero { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.hero { --ui-icon-tile-size: 48px; --ui-icon-tile-radius: 12px; }
-.hero-title { font: var(--fleet-font-large-title); overflow-wrap: anywhere; }
+.hero {
+  --ui-inspector-header-align: center; --ui-inspector-tile-size: 48px; --ui-inspector-tile-radius: 12px;
+  --ui-inspector-title-font: var(--fleet-font-large-title);
+}
 
 /* Sheets: groups 16 apart under the Kit's pinned sheet header; fields filling their row after one column of keys;
    the sheet on the grouped canvas so its island shows */

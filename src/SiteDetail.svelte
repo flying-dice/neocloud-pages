@@ -37,10 +37,10 @@
       {:else}
         {@const state = look(site, app.problem)}
         {@const options = siteAddresses(site)}
-        <header class="hero">
+        <header class="ui-inspector-header hero">
           <ui-icon-tile image="globe" point-size="22" data-tone={isOn(site) ? undefined : 'gray'}></ui-icon-tile>
-          <div class="hero-text">
-            <h3 id="detail-title" class="hero-title" tabindex="-1">{site.name}</h3>
+          <div class="ui-list-content hero-text">
+            <h3 id="detail-title" class="ui-inspector-header-title" tabindex="-1">{site.name}</h3>
             <span class="ui-pill" data-tone={state.tone}>
               <ui-image-view image={state.symbol} point-size="12" tint-color="currentColor" aria-hidden="true"></ui-image-view>{state.label}
             </span>
@@ -53,7 +53,7 @@
             {#each options as address (address.text)}
               <li>
                 {#if address.link}
-                  <a class="ui-list-row address" href={'http://' + address.text + '/'} target="_blank" rel="noopener noreferrer" data-testid="site-address">
+                  <a class="ui-list-row ui-list-secondary address" href={'http://' + address.text + '/'} target="_blank" rel="noopener noreferrer" data-testid="site-address">
                     <span class="ui-list-content">{address.text}</span>
                     <ui-image-view image="arrow.up.right" point-size="13" tint-color="currentColor" aria-hidden="true"></ui-image-view>
                   </a>
@@ -74,7 +74,7 @@
           <ul class="ui-list ui-list--inset-grouped">
             <li class="ui-list-row">
               <span class="ui-list-media"><ui-image-view image="folder" point-size="15" tint-color="currentColor" aria-hidden="true"></ui-image-view></span>
-              <span class="ui-list-content ui-list-value--mono">{site.folder}</span>
+              <span class="ui-list-content ui-mono-value">{site.folder}</span>
             </li>
           </ul>
         </section>

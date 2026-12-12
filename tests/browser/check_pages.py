@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import re
+import time
 import unittest
 from urllib.parse import urlsplit
 
@@ -400,6 +401,49 @@ class PagesBrowser(unittest.TestCase):
         retry.tap()
         expect(self.row("Handbook")).to_be_visible()
         expect(retry).to_have_count(0)
+
+    def test_capable_refresh_on_focus_keeps_every_control_reachable(self):
+        """Tabbing out of the page and back refreshes the list without disabling a control or dropping it from Tab."""
+        controls = ["add-site", "site-switch-1", "site-switch-2", "site-switch-3", "site-actions", "detail-switch",
+                    "edit-site"]
+        active = """() => { let el = document.activeElement;
+            while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+            for (let node = el; node; node = node.parentNode || node.host) if (node.dataset?.testid) return node.dataset.testid;
+            return el?.tagName ?? null; }"""
+        reads = lambda: sum(1 for method, path, _ in self.fixture.requests if method == "GET" and path.endswith("/sites"))
+
+        def walk(limit):
+            self.page.evaluate("document.activeElement?.blur()")
+            reached = []
+            for _ in range(limit):
+                self.page.keyboard.press("Tab")
+                reached.append(self.page.evaluate(active))
+                if all(control in reached for control in controls):
+                    break
+            self.assertEqual([], [control for control in controls if control not in reached], f"Tab reached {reached}")
+
+        self.open()
+        self.open_site("Handbook")
+        self.fixture.read_delay = 5
+        # Tab through the page, out of it and back in (the window's focus starts a slow refresh), then on to every control.
+        walk(80)
+        # However the engine reports the return, the window's focus starts a read that answers slowly ...
+        before = reads()
+        self.page.evaluate("window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus'))")
+        for _ in range(100):
+            if reads() > before:
+                break
+            self.page.wait_for_timeout(20)
+        self.assertGreater(reads(), before, "the window's focus did not start a refresh")
+        started = time.monotonic()
+        # ... and while it is outstanding every control stays enabled and Tab reaches each one.
+        for test_id in controls:
+            expect(self.target(test_id)).to_be_enabled(timeout=100)
+        expect(self.target("list-pane")).to_have_attribute("aria-busy", "false", timeout=100)
+        walk(40)
+        self.assertLess(time.monotonic() - started, self.fixture.read_delay, "the walk outlasted the read")
+        self.fixture.read_delay = 0
+        expect(self.row("Handbook")).to_be_visible()
 
     def test_failed_refresh_keeps_last_known_sites_and_retry_recovers(self):
         self.open()

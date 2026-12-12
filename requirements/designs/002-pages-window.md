@@ -235,6 +235,11 @@ One read-only reviewer (Opus) was told not to read the shipped app, to build and
 - **Keyboard:** Escape is bound by both the sheet and the discard popover while the popover is open; the port must resolve the order.
 - **Row text:** at 980 the addresses of a site with several hostnames truncate in the row (`blog.ho…`); the full list is in the detail.
 
+## Fleet browser window: design notes
+
+- **Search beside the sidebar (story 014).** The approved iPad card draws the site list with no search; only the iPhone card does. [Find a site](../stories/014-find-a-site.md) needs search at every size, so, under the product owner's ruling of 13 December 2026 (search stays visible on the Pages iPad list, [portfolio decisions](https://github.com/flying-dice/neocloud-apps/blob/main/design/2026-12-12-portfolio-decisions.md)), the iPad and desktop window keeps a magnifier that opens the search field. It sits in the Sites bar just before Add Site, so the two 44 pt targets lie side by side and do not overlap; "3 sites" under the title is as the card draws it. On the phone the magnifier stays at the end of the count's line.
+- **Refresh without a control (story 002).** The card draws no Refresh, so the list is read again when the window comes back into view or focus. That read is quiet: Add Site, the switches and Site actions stay enabled and in the Tab order while it runs, and an action started meanwhile supersedes it and reconciles with its own read.
+
 ## Related
 
 - Story: [See what the server is doing](../stories/001-see-what-the-server-is-doing.md)
