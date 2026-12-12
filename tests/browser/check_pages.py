@@ -13,7 +13,8 @@ from fixture import Pages, serve, site
 
 class PagesBrowser(unittest.TestCase):
     def setUp(self):
-        self.fixture = Pages()
+        # A test named test_capable_* runs against the fixture provider that can also switch, edit and serve hostnames.
+        self.fixture = Pages(capable=self._testMethodName.startswith("test_capable_"))
         self.url = self.enterContext(serve(options.public_dir, self.fixture))
         self.context = browser.new_context(has_touch=True, reduced_motion="reduce", locale="en-US")
         self.addCleanup(self.context.close)
@@ -59,6 +60,16 @@ class PagesBrowser(unittest.TestCase):
     def row(self, name):
         return self.target("site-row").filter(has_text=name)
 
+    def remove_site(self):
+        """Remove Site in the site's actions menu (a Kit menu row has no test id)."""
+        return self.page.get_by_role("menu").get_by_text("Remove Site", exact=True)
+
+    def choose_remove(self):
+        self.target("site-actions").tap()
+        self.remove_site().tap()
+        expect(self.target("confirmation")).to_be_visible()
+        expect(self.page.get_by_role("menu")).to_have_count(0)
+
     def open_site(self, name):
         self.target("open-site", self.row(name)).tap()
         expect(self.target("site-detail")).to_contain_text(name)
@@ -74,7 +85,7 @@ class PagesBrowser(unittest.TestCase):
     def assert_toolbar_center(self, test_id):
         control = self.page.get_by_test_id(test_id)
         target = control.bounding_box()
-        icon = control.locator('[part="image"]').bounding_box()
+        icon = control.locator('[part="image"], ui-image-view').first.bounding_box()
         self.assertAlmostEqual(target["width"], 44, delta=0.5)
         self.assertAlmostEqual(target["height"], 44, delta=0.5)
         for axis, side in (("x", "width"), ("y", "height")):
@@ -243,6 +254,57 @@ class PagesBrowser(unittest.TestCase):
                 self.assertEqual(detail.evaluate("element => element.tabIndex"), -1)
         self.assertTrue(all(method == "GET" for method, _, _ in self.fixture.requests))
 
+    def test_capable_provider_shows_the_approved_switches_hostnames_and_edit(self):
+        """NEOC-615: a provider that can switch, edit and serve hostnames gets the card's controls (fixture only)."""
+        for width, height in ((1032, 1376), (402, 874)):
+            with self.subTest(width=width):
+                self.open(width, height)
+                expect(self.target("server-status")).to_contain_text("Serving 2 sites")
+                expect(self.target("server-status")).to_contain_text("Docker · This Mac")
+                expect(self.target("site-count")).to_have_text("3 sites")
+                expect(self.target("list-state-limits")).to_have_count(0)
+                expect(self.row("Design System")).to_contain_text("design.studio.local")
+                expect(self.row("Release Notes")).to_contain_text("Off")
+                switch = self.target("site-switch-3")
+                expect(switch).to_have_attribute("aria-checked", "false")
+                expect(self.target("open-site", self.row("Release Notes"))).to_have_accessible_description("Site is Off")
+                self.open_site("Handbook")
+                detail = self.target("site-detail")
+                for address in ("handbook.studio.local", "studio.local:8082"):
+                    expect(detail.get_by_role("link", name=re.compile(re.escape(address)))).to_have_attribute(
+                        "href", f"http://{address}/")
+                expect(self.target("detail-switch")).to_have_attribute("aria-checked", "true")
+                expect(self.target("edit-site")).to_be_enabled()
+                expect(self.target("detail-state-limits")).to_have_count(0)
+                self.no_overflow()
+                if width < 700:
+                    self.target("back-to-sites").tap()
+
+        # Turning a site on is one change; a refusal puts the switch back and says why.
+        self.fixture.switch_error = "Docker did not answer."
+        self.target("site-switch-3").tap()
+        expect(self.target("site-switch-3")).to_have_attribute("aria-checked", "false")
+        self.fixture.switch_error = None
+        self.target("site-switch-3").tap()
+        expect(self.target("server-status")).to_contain_text("Serving 3 sites")
+        expect(self.row("Release Notes")).to_contain_text("release-notes")
+        self.assertEqual(self.fixture.sites[3]["enabled"], True)
+
+        # Edit Site keeps the values, offers hostnames and saves only on Save (story 005, decision 010).
+        self.open_site("Handbook")
+        self.target("edit-site").tap()
+        editor = self.target("site-editor")
+        expect(editor).to_contain_text("Edit Site")
+        expect(self.input("field-hostnames", editor)).to_have_value("handbook.studio.local")
+        self.input("field-name", editor).fill("Team Handbook")
+        self.target("save-site", editor).tap()
+        expect(editor).to_have_count(0)
+        expect(self.target("site-detail").get_by_role("heading", name="Team Handbook")).to_be_visible()
+        self.assertEqual([("PATCH", "/api/workspace/sites/3", {"enabled": True})] * 2 + [
+            ("PATCH", "/api/workspace/sites/2", {"name": "Team Handbook", "folder": "/Sites/handbook", "port": 8082,
+                                                 "hostnames": ["handbook.studio.local"]})],
+            [entry for entry in self.fixture.requests if entry[0] == "PATCH"])
+
     def test_remote_app_origin_does_not_link_to_the_viewers_loopback(self):
         fixture_origin = f"http://{urlsplit(self.url).netloc}"
         virtual_origin = "http://pages.example.test"
@@ -279,9 +341,10 @@ class PagesBrowser(unittest.TestCase):
         self.input("field-port", editor).fill("8083")
         self.target("save-site", editor).tap()
         expect(self.target("site-detail")).to_contain_text("Release Notes")
-        self.target("site-actions").tap()
-        self.target("remove-site").tap()
+        self.choose_remove()
         self.target("confirm-action").tap()
+        # The phone returns to the list once the site is gone; the detail screen alone hides the row.
+        expect(self.target("site-list")).to_be_visible()
         expect(self.row("Release Notes")).to_have_count(0)
         self.assertEqual([
             ("POST", "/api/workspace/sites"), ("DELETE", "/api/workspace/sites/3")
@@ -397,17 +460,11 @@ class PagesBrowser(unittest.TestCase):
     def test_remove_confirmation_and_retry_preserve_a_refused_site(self):
         self.open()
         self.open_site("Handbook")
-        actions = self.target("site-actions")
-        remove = self.target("remove-site")
-        if not remove.count():
-            actions.tap()
-        remove.tap()
+        self.choose_remove()
         self.target("cancel-confirmation").tap()
         expect(self.row("Handbook")).to_be_visible()
         self.assertFalse(any(entry[0] == "DELETE" for entry in self.fixture.requests))
-        if not remove.count():
-            actions.tap()
-        remove.tap()
+        self.choose_remove()
         self.fixture.remove_error = "The Pages provider is unavailable."
         self.target("confirm-action").tap()
         expect(self.page.get_by_text("The Pages provider is unavailable.", exact=True)).to_be_visible()
@@ -417,9 +474,7 @@ class PagesBrowser(unittest.TestCase):
         self.target("retry-load").tap()
         confirm = self.target("confirm-action")
         if not confirm.count():
-            if not remove.count():
-                actions.tap()
-            remove.tap()
+            self.choose_remove()
         confirm.tap()
         expect(self.row("Handbook")).to_have_count(0)
         self.assertEqual(["/api/workspace/sites/2", "/api/workspace/sites/2"],

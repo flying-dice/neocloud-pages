@@ -20,12 +20,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
-      - name: Verify the Fleet assets
+      - name: Build the browser assets
         run: |
-          npm ci --ignore-scripts
+          npm ci --ignore-scripts --no-audit --no-fund
           npm run build
-          node --check app/public/app.js
-          git diff --exit-code -- app/public/uikit.js app/public/uikit.css app/public/uikit-notices.txt
       - name: Check the requirements vault and packager
         run: |
           python3 scripts/check_requirements.py requirements
@@ -44,7 +42,7 @@ jobs:
           archive="$(python3 "$GITHUB_WORKSPACE/scripts/package_sealed.py" "$TAG" "$RUNNER_TEMP/pages-release" --neoc "$RUNNER_TEMP/neoc" --hyper "$hyper" | tail -n 1)"
           while IFS= read -r -d '' asset; do
             tar -xOf "$archive" "${asset#app/}" | cmp -- - "$GITHUB_WORKSPACE/$asset"
-          done < <(git -C "$GITHUB_WORKSPACE" ls-files -z -- app/public)
+          done < <(cd "$GITHUB_WORKSPACE" && find app/public -type f -print0)
       - uses: actions/upload-artifact@v7
         with:
           name: pages-sealed-linux-x64

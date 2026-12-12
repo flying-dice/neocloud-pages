@@ -22,7 +22,9 @@ Agents use their configured bearer with `GET /api/sites`, `POST /api/sites` with
 
 ## Develop and package
 
-The Fleet bundle and notices in `app/public/` ship in the archive. To regenerate them after changing the Fleet entry, run `npm ci --ignore-scripts` and `npm run build`. The browser loads all components, fonts and glyphs from the same app mount.
+The workspace is a Svelte app on the shared Fleet UI Kit (`uikit-lit`). Its source is in `src/`; `npm ci --ignore-scripts` and `npm run build` build the pinned Kit and write the browser assets and their notices to `app/public/`, which the archive ships and Git ignores. The browser loads all components, fonts and glyphs from the same app mount. `npm run dev` serves the source; set `PAGES_API_ORIGIN` to proxy `/api` to a running NeoCloud node.
+
+The browser checks in `tests/browser/` also run the workspace against a fixture provider that can switch sites on and off, edit them and serve hostnames ([NEOC-615](https://flying-dice.atlassian.net/browse/NEOC-615)). The workspace shows those controls only when the provider lists them in `server.capabilities`, so the Alpha provider keeps its read-only status.
 
 Build the sealed archive with the [NeoC Alpha.2 release](https://github.com/flying-dice/neoc/releases/tag/v0.4.0-alpha.2) and the pinned [Hyper Linux release](https://github.com/flying-dice/neoc-vnd-hyper/releases/tag/v0.1.0):
 

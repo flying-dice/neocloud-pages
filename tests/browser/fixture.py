@@ -64,15 +64,29 @@ def site(site_id, name, folder, port, problem=None):
                 container=dict(name=f"pages-check-site-{site_id}", state="running"))
 
 
-class Pages:
-    """The Alpha.2 app contract with switchable service and publication failures."""
+CAPABILITIES = ["switch", "edit", "hostnames"]
 
-    def __init__(self):
+
+class Pages:
+    """The Alpha.2 app contract with switchable service and publication failures.
+
+    `capable=True` serves the approved card's data from a provider that also offers switching, editing and hostnames
+    (NEOC-615): the states the Alpha provider cannot reach yet, built against this fixture (portfolio decision of
+    12 December 2026)."""
+
+    def __init__(self, capable=False):
+        self.capable = capable
         self.sites = {
             1: site(1, "Design System", "/Sites/design-system", 8081),
             2: site(2, "Handbook", "/Sites/handbook", 8082),
         }
-        self.next_id = 3
+        if capable:
+            self.sites[1].update(port=0, hostnames=["design.studio.local"], read_only=False)
+            self.sites[2].update(hostnames=["handbook.studio.local"], read_only=False)
+            self.sites[3] = site(3, "Release Notes", "/Sites/release-notes", 0)
+            self.sites[3].update(enabled=False, served=False, read_only=False)
+        self.next_id = len(self.sites) + 1
+        self.switch_error = None
         self.provider = "reachable"
         self.health_error = None
         self.list_error = None
@@ -84,7 +98,10 @@ class Pages:
     def server(self):
         if self.provider != "reachable":
             return dict(state="absent", sharedPort=None, problem="The Pages provider is not configured.")
-        return dict(state="running" if self.sites else "absent", sharedPort=None, problem=None)
+        server = dict(state="running" if self.sites else "absent", sharedPort=None, problem=None)
+        if self.capable:
+            server.update(sharedPort=80, host="studio.local", docker="This Mac", capabilities=CAPABILITIES)
+        return server
 
     def reply(self, method, path, data, headers):
         self.requests.append((method, path, data))
@@ -115,13 +132,26 @@ class Pages:
         if method == "POST" and path == "/api/sites":
             if self.publish_error:
                 return 422, {"error": self.publish_error}
-            if not isinstance(data, dict) or set(data) != {"name", "folder", "port"}:
+            fields = {"name", "folder", "port", "hostnames"} if self.capable else {"name", "folder", "port"}
+            if not isinstance(data, dict) or set(data) != fields:
                 self.unexpected.append(f"Invalid publication payload: {data!r}")
                 return 422, {"error": "Unexpected publication payload."}
-            created = site(self.next_id, **data)
+            created = site(self.next_id, data["name"], data["folder"], data["port"] or 0)
+            created["hostnames"] = data.get("hostnames", [])
             self.sites[self.next_id] = created
             self.next_id += 1
             return 201, dict(added=True, id=created["id"], site=created, server=self.server())
+        if method == "PATCH" and site_match and self.capable:
+            if self.switch_error:
+                return 503, {"error": self.switch_error}
+            record = self.sites[int(site_match[1])]
+            if not isinstance(data, dict) or not data or not set(data) <= {"enabled", "name", "folder", "port", "hostnames"}:
+                self.unexpected.append(f"Invalid change payload: {data!r}")
+                return 422, {"error": "Unexpected change payload."}
+            record.update(data)
+            record["port"] = record["port"] or 0
+            record["served"] = record["enabled"]
+            return 200, dict(site=record, server=self.server())
         if method == "DELETE" and site_match:
             if self.remove_error:
                 return 503, {"error": self.remove_error}

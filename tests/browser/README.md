@@ -1,6 +1,6 @@
 # Pages browser acceptance
 
-The tests open the assets extracted from the app release at both forms of the NeoCloud app mount. The local HTTP fixture implements the Alpha.2 browser-facing Pages API and records requests. It exposes only port-based read-only publications and can refuse access, refresh, publication or removal. The browser blocks off-origin network requests.
+The tests open the assets extracted from the app release at both forms of the NeoCloud app mount. The local HTTP fixture implements the Alpha.2 browser-facing Pages API and records requests. It exposes only port-based read-only publications and can refuse access, refresh, publication or removal. A `test_capable_*` case instead serves the approved card's sites from a provider that can also switch, edit and serve hostnames, the controls the Alpha provider cannot reach yet (NEOC-615). The browser blocks off-origin network requests.
 
 Coverage includes approved tablet and phone layouts in both appearances, the minimum viewport, keyboard and touch, search and address presentation, hosting and access states, publication and removal, and retry with the last loaded list or form draft intact. Real folder access, Docker lifecycle, and the sealed Hyper integration belong to the provider and NeoCloud integration checks. Physical iOS gestures and VoiceOver require device testing.
 
